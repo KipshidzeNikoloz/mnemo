@@ -1,4 +1,5 @@
 """Authenticated attachment streaming with single HTTP Range support."""
+
 from __future__ import annotations
 
 import uuid
@@ -29,17 +30,13 @@ CHUNK_SIZE = 64 * 1024
 
 def _disposition(attachment: Attachment, mime: str) -> str:
     inline = (
-        attachment.kind in (AttachmentKind.image, AttachmentKind.audio)
-        or mime == "application/pdf"
+        attachment.kind in (AttachmentKind.image, AttachmentKind.audio) or mime == "application/pdf"
     )
     filename = attachment.original_filename.replace('"', "")
     filename = "".join(ch for ch in filename if ch not in "\r\n")
     ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "file"
     disposition = "inline" if inline else "attachment"
-    return (
-        f'{disposition}; filename="{ascii_name}"; '
-        f"filename*=UTF-8''{quote(filename, safe='')}"
-    )
+    return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
 def _parse_range(header: str, size: int) -> tuple[int, int] | None:
@@ -179,9 +176,7 @@ async def download_attachment(
     byte_range = _parse_range(request.headers.get("range", ""), size)
     if byte_range is None:
         headers["Content-Length"] = str(size)
-        return StreamingResponse(
-            _iter_file(path, 0, size), media_type=media_type, headers=headers
-        )
+        return StreamingResponse(_iter_file(path, 0, size), media_type=media_type, headers=headers)
 
     start, end = byte_range
     length = end - start + 1

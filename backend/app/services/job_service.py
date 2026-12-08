@@ -1,8 +1,9 @@
 """Queued processing-job creation for freshly written notes."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,18 +13,17 @@ from app.db.base import request_wake_after_commit
 from app.db.models import Attachment, AttachmentKind, JobStage, JobStatus, ProcessingJob, User
 from app.services.ai_settings_service import resolved_settings
 
-
 TEXT_TASKS = ("title", "summary", "tags")
 
 
-def _text_tasks(tasks: list[str]) -> list[str]:
-    return [task for task in TEXT_TASKS if task in tasks]
-
-
-def _any_auto(resolved: dict) -> bool:
-    return bool(
-        resolved.get("auto_title") or resolved.get("auto_summary") or resolved.get("auto_tags")
-)
+def _enabled_tasks(tasks: list[str] | None, resolved: dict) -> tuple[list[str], bool]:
+    """Resolve requested text outputs and transcription from tasks or auto flags."""
+    if tasks is not None:
+        return [task for task in TEXT_TASKS if task in tasks], "transcribe" in tasks
+    return (
+        [task for task in TEXT_TASKS if resolved.get(f"auto_{task}")],
+        bool(resolved.get("auto_transcribe")),
+    )
 
 
 async def _existing_active_job(
@@ -90,62 +90,18 @@ async def enqueue_jobs_for_note(
                 except (ValueError, AttributeError, TypeError):
                     continue
         attachments_query = attachments_query.where(Attachment.id.in_(ids))
-    attachments = list((await db.execute(attachments_query.order_by(Attachment.created_at))).scalars())
+    attachments = list(
+        (await db.execute(attachments_query.order_by(Attachment.created_at))).scalars()
+    )
 
     text_ready = text_config_present(resolved)
     audio_ready = audio_config_present(resolved)
+    requested, transcribe_requested = _enabled_tasks(tasks, resolved)
+    # Auto jobs leave requested_tasks unset so the worker chains using the
+    # user's current settings; explicit jobs pin their requested outputs.
+    job_tasks = requested if tasks is not None else None
 
-    if tasks is not None:
-        requested = _text_tasks(tasks)
-        if "transcribe" in tasks and audio_ready and attachments:
-            queued = False
-            for attachment in attachments:
-                if await _existing_active_job(
-                    db, note.id, JobStage.transcribe, attachment_id=attachment.id
-                ):
-                    continue
-                db.add(
-                    ProcessingJob(
-                        note_id=note.id,
-                        attachment_id=attachment.id,
-                        user_id=note.author_id,
-                        stage=JobStage.transcribe,
-                        status=JobStatus.queued,
-                        provider_used=resolved.get("audio_provider"),
-                        model_used=resolved.get("audio_model"),
-                        requested_tasks=requested,
-                        run_after=datetime.now(timezone.utc),
-                    )
-                )
-                queued = True
-            if queued:
-                await db.flush()
-                request_wake_after_commit(db)
-
-        if not requested or not text_ready:
-            return
-        if await _has_active_transcribe(db, note.id):
-            return
-        if await _existing_active_job(db, note.id, JobStage.enrich):
-            return
-        db.add(
-            ProcessingJob(
-                note_id=note.id,
-                attachment_id=None,
-                user_id=note.author_id,
-                stage=JobStage.enrich,
-                status=JobStatus.queued,
-                provider_used=resolved.get("text_provider"),
-                model_used=resolved.get("text_model"),
-                requested_tasks=requested,
-                run_after=datetime.now(timezone.utc),
-            )
-        )
-        await db.flush()
-        request_wake_after_commit(db)
-        return
-
-    if resolved.get("auto_transcribe") and audio_ready and attachments:
+    if transcribe_requested and audio_ready and attachments:
         queued = False
         for attachment in attachments:
             if await _existing_active_job(
@@ -161,7 +117,8 @@ async def enqueue_jobs_for_note(
                     status=JobStatus.queued,
                     provider_used=resolved.get("audio_provider"),
                     model_used=resolved.get("audio_model"),
-                    run_after=datetime.now(timezone.utc),
+                    requested_tasks=job_tasks,
+                    run_after=datetime.now(UTC),
                 )
             )
             queued = True
@@ -169,9 +126,7 @@ async def enqueue_jobs_for_note(
             await db.flush()
             request_wake_after_commit(db)
 
-    if not text_ready:
-        return
-    if not _any_auto(resolved):
+    if not requested or not text_ready:
         return
     if await _has_active_transcribe(db, note.id):
         return
@@ -187,7 +142,8 @@ async def enqueue_jobs_for_note(
             status=JobStatus.queued,
             provider_used=resolved.get("text_provider"),
             model_used=resolved.get("text_model"),
-            run_after=datetime.now(timezone.utc),
+            requested_tasks=job_tasks,
+            run_after=datetime.now(UTC),
         )
     )
     await db.flush()

@@ -1,4 +1,5 @@
 """Shared spaces: creation, membership, invites and owner safeguards."""
+
 from __future__ import annotations
 
 import secrets
@@ -51,9 +52,7 @@ async def _unique_slug(db: AsyncSession, name: str) -> str:
     return slug
 
 
-async def create_space(
-    db: AsyncSession, user: User, name: str, description: str | None
-) -> Space:
+async def create_space(db: AsyncSession, user: User, name: str, description: str | None) -> Space:
     clean_name = name.strip()
     if not clean_name:
         raise HTTPException(
@@ -92,9 +91,7 @@ async def space_for_member(
     return space, member
 
 
-async def update_space(
-    db: AsyncSession, user: User, space_id: uuid.UUID, changes: dict
-) -> Space:
+async def update_space(db: AsyncSession, user: User, space_id: uuid.UUID, changes: dict) -> Space:
     space, _member = await space_for_member(db, user, space_id, {SpaceRole.owner})
     if "name" in changes and changes["name"] is not None:
         clean = changes["name"].strip()
@@ -111,9 +108,7 @@ async def update_space(
     return space
 
 
-async def delete_space(
-    db: AsyncSession, user: User, space_id: uuid.UUID
-) -> list[str]:
+async def delete_space(db: AsyncSession, user: User, space_id: uuid.UUID) -> list[str]:
     """Delete a space, returning the storage keys its attachments used."""
     space, _member = await space_for_member(db, user, space_id, {SpaceRole.owner})
     rows = await db.execute(
@@ -131,9 +126,7 @@ async def delete_space(
     return keys
 
 
-async def regenerate_invite_code(
-    db: AsyncSession, user: User, space_id: uuid.UUID
-) -> Space:
+async def regenerate_invite_code(db: AsyncSession, user: User, space_id: uuid.UUID) -> Space:
     space, _member = await space_for_member(db, user, space_id, {SpaceRole.owner})
     space.invite_code = secrets.token_urlsafe(12)
     await db.flush()
@@ -177,8 +170,7 @@ async def _resolve_user(db: AsyncSession, value: str) -> User:
     ident = value.strip()
     result = await db.execute(
         select(User).where(
-            (func.lower(User.email) == ident.lower())
-            | (func.lower(User.username) == ident.lower())
+            (func.lower(User.email) == ident.lower()) | (func.lower(User.username) == ident.lower())
         )
     )
     found = result.scalars().first()
@@ -196,13 +188,9 @@ async def _owner_count(db: AsyncSession, space_id: uuid.UUID) -> int:
     return int(count or 0)
 
 
-async def _get_member_row(
-    db: AsyncSession, space_id: uuid.UUID, user_id: uuid.UUID
-) -> SpaceMember:
+async def _get_member_row(db: AsyncSession, space_id: uuid.UUID, user_id: uuid.UUID) -> SpaceMember:
     member = await db.scalar(
-        select(SpaceMember).where(
-            SpaceMember.space_id == space_id, SpaceMember.user_id == user_id
-        )
+        select(SpaceMember).where(SpaceMember.space_id == space_id, SpaceMember.user_id == user_id)
     )
     if member is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
@@ -224,9 +212,7 @@ async def add_member(
         )
     )
     if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="User is already a member"
-        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already a member")
     member = SpaceMember(space_id=space_id, user_id=target.id, role=role)
     db.add(member)
     await db.flush()

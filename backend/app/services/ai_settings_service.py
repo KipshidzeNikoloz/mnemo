@@ -1,4 +1,5 @@
 """Canonical merge/update logic for per-user AI settings."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -16,7 +17,7 @@ from app.ai.providers import (
 )
 from app.config import get_settings
 from app.db.models import User
-from app.security.crypto import decrypt_secret, encrypt_secret, mask_secret
+from app.security.crypto import decrypt_secret, encrypt_secret, mask_plain_secret
 
 AI_SETTING_KEYS = (
     "text_provider",
@@ -203,7 +204,7 @@ def resolved_settings(user: User) -> dict[str, Any]:
 def _masked_plain(plain: str | None) -> str | None:
     if not plain:
         return None
-    return mask_secret(encrypt_secret(plain))
+    return mask_plain_secret(plain)
 
 
 def _masked_headers(headers: dict[str, str]) -> dict[str, str]:
@@ -430,9 +431,7 @@ def settings_for_test(user: User, capability: str, draft: dict[str, Any] | None)
         resolved["text_provider"] = _validate_enum(
             resolved.get("text_provider"), TEXT_PROVIDERS, "text provider"
         )
-        resolved["text_base_url"] = validate_optional_base_url(
-            resolved.get("text_base_url") or ""
-        )
+        resolved["text_base_url"] = validate_optional_base_url(resolved.get("text_base_url") or "")
         resolved["text_json_mode"] = _validate_enum(
             resolved.get("text_json_mode") or "auto", JSON_MODES, "JSON mode"
         )

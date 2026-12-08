@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useCreateTag, useDeleteTag, useTags, useUpdateTag } from "../../api/queries";
 import type { TagOut } from "../../api/types";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { ErrorBanner, PageLoader } from "../../components/ui/Feedback";
 import { useSpace } from "../../context/SpaceContext";
 import { errorMessage, TAG_COLORS } from "../../lib/utils";
@@ -18,6 +19,7 @@ export function TagsTab() {
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState(TAG_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<TagOut | null>(null);
 
   const create = () => {
     const name = newName.trim();
@@ -159,13 +161,7 @@ export function TagsTab() {
                   <button
                     type="button"
                     className="btn-ghost px-2 py-1 text-xs text-red-600 dark:text-red-400"
-                    onClick={() => {
-                      if (window.confirm(`Delete #${tag.name}? It will be removed from notes.`)) {
-                        deleteTag.mutate(tag.id, {
-                          onError: (err) => setError(errorMessage(err)),
-                        });
-                      }
-                    }}
+                    onClick={() => setPendingDelete(tag)}
                     disabled={deleteTag.isPending}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -179,6 +175,27 @@ export function TagsTab() {
           ) : null}
         </ul>
       </section>
+      <ConfirmModal
+        open={pendingDelete !== null}
+        title="Delete tag"
+        destructive
+        busy={deleteTag.isPending}
+        confirmLabel="Delete tag"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const tag = pendingDelete;
+          if (!tag) return;
+          setError(null);
+          deleteTag.mutate(tag.id, {
+            onSuccess: () => setPendingDelete(null),
+            onError: (err) => setError(errorMessage(err)),
+          });
+        }}
+      >
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Delete #{pendingDelete?.name ?? "this tag"}? It will be removed from notes.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

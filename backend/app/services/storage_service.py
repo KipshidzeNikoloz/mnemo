@@ -1,4 +1,5 @@
 """Authenticated media storage: validation, thumbnails, durations and cleanup."""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db.models import Attachment, AttachmentKind, Note, User
 
-LEGACY = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 # Exact whitelist from the contract. Anything else is rejected.
 MIME_KIND: dict[str, AttachmentKind] = {
@@ -115,9 +116,7 @@ def _text_ok_path(path: Path) -> bool:
     except UnicodeDecodeError:
         return False
     stripped = head.lstrip().lower()
-    return not stripped.startswith(
-        ("<svg", "<!doctype html", "<html", "<?xml", "<script")
-    )
+    return not stripped.startswith(("<svg", "<!doctype html", "<html", "<?xml", "<script"))
 
 
 def _magic_ok_path(mime: str, path: Path) -> bool:
@@ -187,9 +186,7 @@ def validate_content(mime: str, path: Path) -> None:
 async def _stream_to_temp(upload: UploadFile, root: Path) -> tuple[Path, int]:
     """Stream one upload to a temp file, enforcing the per-file size limit."""
     limit = get_settings().max_upload_bytes
-    descriptor, raw_path = await asyncio.to_thread(
-        tempfile.mkstemp, dir=root, prefix=".upload-"
-    )
+    descriptor, raw_path = await asyncio.to_thread(tempfile.mkstemp, dir=root, prefix=".upload-")
     path = Path(raw_path)
     size = 0
     try:
@@ -202,16 +199,14 @@ async def _stream_to_temp(upload: UploadFile, root: Path) -> tuple[Path, int]:
                 if size > limit:
                     raise HTTPException(
                         status_code=413,
-                        detail=(
-                            f"File exceeds the {get_settings().max_upload_mb} MB limit"
-                        ),
+                        detail=(f"File exceeds the {get_settings().max_upload_mb} MB limit"),
                     )
                 handle.write(chunk)
     except BaseException:
-        _unlink([path])
+        _unlink_quietly(path)
         raise
     if size == 0:
-        _unlink([path])
+        _unlink_quietly(path)
         raise HTTPException(status_code=422, detail="Uploaded file is empty")
     return path, size
 
@@ -254,7 +249,7 @@ def _make_thumbnail(source: Path, destination: Path) -> str | None:
             image.save(destination, format="WEBP", quality=82)
         return destination.name
     except Exception:  # noqa: BLE001 - a bad image must not break the upload
-        LEGACY.warning("thumbnail generation failed for %s", source, exc_info=True)
+        logger.warning("thumbnail generation failed for %s", source, exc_info=True)
         return None
 
 
@@ -274,7 +269,7 @@ async def _ffprobe_duration(path: Path) -> float | None:
         )
         try:
             stdout, _ = await asyncio.wait_for(process.communicate(), timeout=20)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             process.kill()
             await process.wait()
             return None
@@ -286,12 +281,11 @@ async def _ffprobe_duration(path: Path) -> float | None:
         return None
 
 
-def _unlink(paths: list[Path]) -> None:
-    for path in paths:
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            LEGACY.warning("could not remove %s", path, exc_info=True)
+def _unlink_quietly(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("could not remove %s", path, exc_info=True)
 
 
 async def save_uploads(
@@ -306,10 +300,7 @@ async def save_uploads(
         await db.execute(select(User.id).where(User.id == user.id).with_for_update())
     await db.execute(select(Note.id).where(Note.id == note_id).with_for_update())
     existing = int(
-        await db.scalar(
-            select(func.count(Attachment.id)).where(Attachment.note_id == note_id)
-        )
-        or 0
+        await db.scalar(select(func.count(Attachment.id)).where(Attachment.note_id == note_id)) or 0
     )
     if len(uploads) > max_files or existing + len(uploads) > max_files:
         raise HTTPException(
@@ -353,9 +344,7 @@ async def save_uploads(
 
         for filename, mime, kind, temp_path, streamed in staged:
             if kind == AttachmentKind.image:
-                data: bytes | None = await asyncio.to_thread(
-                    _to_webp_path, temp_path
-                )
+                data: bytes | None = await asyncio.to_thread(_to_webp_path, temp_path)
                 mime = "image/webp"
                 storage_key = f"{uuid.uuid4()}.webp"
                 size_bytes = len(data)
@@ -366,7 +355,7 @@ async def save_uploads(
             path = root / storage_key
             if data is not None:
                 await asyncio.to_thread(_write_file, path, data)
-                _unlink([temp_path])
+                _unlink_quietly(temp_path)
                 temporary.remove(temp_path)
             else:
                 await asyncio.to_thread(os.replace, temp_path, path)
@@ -376,9 +365,7 @@ async def save_uploads(
             thumb_key: str | None = None
             if kind == AttachmentKind.image:
                 thumb_path = root / f"{storage_key}_thumb.webp"
-                generated = await asyncio.to_thread(
-                    _make_thumbnail, path, thumb_path
-                )
+                generated = await asyncio.to_thread(_make_thumbnail, path, thumb_path)
                 if generated:
                     written.append(thumb_path)
                     thumb_key = generated
@@ -403,7 +390,8 @@ async def save_uploads(
         await db.flush()
         return attachments
     except Exception:
-        _unlink([*temporary, *written])
+        for path in [*temporary, *written]:
+            _unlink_quietly(path)
         raise
 
 
@@ -417,10 +405,7 @@ async def delete_storage_keys(keys: list[str]) -> None:
             candidate = (root / key).resolve()
             if root not in candidate.parents:
                 continue
-            try:
-                candidate.unlink(missing_ok=True)
-            except OSError:
-                LEGACY.warning("could not remove %s", candidate, exc_info=True)
+            _unlink_quietly(candidate)
 
     await asyncio.to_thread(remove)
 

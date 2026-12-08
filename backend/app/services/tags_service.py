@@ -1,10 +1,11 @@
 """Scoped tag listing, creation and maintenance."""
+
 from __future__ import annotations
 
 import uuid
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,9 +89,7 @@ async def create_tag(
     return serialize_tag(tag, 0)
 
 
-async def get_tag_for_write(
-    db: AsyncSession, user: User, tag_id: uuid.UUID
-) -> Tag:
+async def get_tag_for_write(db: AsyncSession, user: User, tag_id: uuid.UUID) -> Tag:
     tag = await db.get(Tag, tag_id)
     if tag is None:
         raise HTTPException(status_code=404, detail="Tag not found")
@@ -126,9 +125,7 @@ async def update_tag(
         tag.color = color
     await db.commit()
     await db.refresh(tag)
-    count = await db.scalar(
-        select(func.count(NoteTag.note_id)).where(NoteTag.tag_id == tag.id)
-    )
+    count = await db.scalar(select(func.count(NoteTag.note_id)).where(NoteTag.tag_id == tag.id))
     return serialize_tag(tag, int(count or 0))
 
 

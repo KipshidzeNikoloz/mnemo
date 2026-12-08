@@ -3,7 +3,7 @@ import { AlertTriangle, Sparkles } from "lucide-react";
 import { useJobs } from "../../api/queries";
 import { cn } from "../../lib/utils";
 
-export function AIActivity({ compact }: { compact?: boolean }) {
+export function AIActivity() {
   const { data: jobs = [] } = useJobs();
   const active = jobs.filter((job) => job.status === "running" || job.status === "queued").length;
   const failed = jobs.filter((job) => job.status === "failed").length;
@@ -33,13 +33,11 @@ export function AIActivity({ compact }: { compact?: boolean }) {
       ) : (
         <Sparkles className={cn("h-3.5 w-3.5", active ? "animate-pulse" : "")} />
       )}
-      {compact
-        ? null
-        : hasIssue
-          ? `${failed} failed`
-          : active
-            ? `${active} working`
-            : "AI idle"}
+      {hasIssue
+        ? `${failed} failed`
+        : active
+          ? `${active} working`
+          : "AI idle"}
     </Link>
   );
 }

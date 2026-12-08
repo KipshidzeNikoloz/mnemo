@@ -1,4 +1,5 @@
 """AI settings: read/update canonical settings, connectivity test and model discovery."""
+
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -153,9 +154,7 @@ async def list_ai_models(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid model capability"
         )
-    provider_name = (
-        payload.provider or saved.get(f"{capability}_provider") or ""
-    ).strip().lower()
+    provider_name = (payload.provider or saved.get(f"{capability}_provider") or "").strip().lower()
     allowed = TEXT_PROVIDERS if capability == "text" else AUDIO_PROVIDERS
     if provider_name not in allowed:
         raise HTTPException(
@@ -168,9 +167,7 @@ async def list_ai_models(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if not base_url and not (capability == "text" and provider_name == "anthropic"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Base URL is required"
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Base URL is required")
     api_key = payload.api_key
     if api_key is None or (isinstance(api_key, str) and any(mark in api_key for mark in "•*…")):
         api_key = api_key_for_base(user, capability, base_url)
@@ -196,7 +193,6 @@ async def list_ai_models(
                 base_url=base_url,
                 api_key=api_key,
                 model=saved.get("audio_model"),
-                language=saved.get("audio_language"),
                 custom_headers=headers,
             )
         else:
@@ -219,4 +215,3 @@ async def list_ai_models(
             status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc) or "Model discovery failed"
         ) from exc
     return {"models": models}
-

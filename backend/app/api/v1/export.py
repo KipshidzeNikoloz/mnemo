@@ -1,9 +1,9 @@
 """Authenticated personal/space export and import endpoints."""
+
 from __future__ import annotations
 
 import json
 import uuid
-from pathlib import Path
 from typing import Any
 
 from fastapi import (
@@ -30,17 +30,11 @@ from app.services.export_service import (
     export_zip,
     import_payload,
 )
+from app.services.storage_service import _unlink_quietly
 
 router = APIRouter(prefix="/export", tags=["export"])
 
 EXPORT_FORMATS = {"zip", "json", "markdown", "md"}
-
-
-def _unlink_quietly(path: Path) -> None:
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        pass
 
 
 def _content_disposition(filename: str) -> dict[str, str]:
@@ -65,9 +59,7 @@ async def export_data(
 ):
     requested = (format or "zip").strip().lower()
     if requested not in EXPORT_FORMATS:
-        raise HTTPException(
-            status_code=422, detail="format must be zip, json or markdown"
-        )
+        raise HTTPException(status_code=422, detail="format must be zip, json or markdown")
 
     if requested == "zip":
         path, filename = await export_zip(db, user, space_id)
@@ -107,9 +99,7 @@ async def import_data(
     if incoming is None:
         raise HTTPException(status_code=422, detail="file is required")
 
-    target_space_id = _manual_space_id(
-        space_id or request.query_params.get("space_id")
-    )
+    target_space_id = _manual_space_id(space_id or request.query_params.get("space_id"))
 
     limit = get_settings().max_upload_bytes
     data = await incoming.read(limit + 1)

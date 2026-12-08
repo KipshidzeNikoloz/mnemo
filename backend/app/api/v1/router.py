@@ -1,4 +1,5 @@
 """Aggregates all /api/v1 sub-routers."""
+
 from fastapi import APIRouter
 
 from app.api.v1 import (

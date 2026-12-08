@@ -50,6 +50,19 @@ export function formatTime(iso: string): string {
   });
 }
 
+/** Local date and time for an ISO timestamp; invalid input reads "Unknown". */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function relativeTime(iso: string): string {
   const date = new Date(iso).getTime();
   if (Number.isNaN(date)) return "";

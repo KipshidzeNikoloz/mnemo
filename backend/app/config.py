@@ -1,10 +1,12 @@
 """Environment-driven application configuration."""
+
 from __future__ import annotations
 
 import base64
 import hashlib
 import re
 from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError, field_validator, model_validator
@@ -24,20 +26,30 @@ _PLACEHOLDER_SECRETS = frozenset(
     }
 )
 _WEAK_DATABASE_PASSWORDS = frozenset(
-    {"", "journal", "postgres", "password", "changeme", "change-me", "secret", "replace-with-a-strong-db-password"}
+    {
+        "",
+        "journal",
+        "postgres",
+        "password",
+        "changeme",
+        "change-me",
+        "secret",
+        "replace-with-a-strong-db-password",
+    }
 )
 _MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file="../.env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore"
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
     )
 
     environment: str = "development"
-    app_port: int = 8080
     database_url: str = _DEFAULT_DATABASE_URL
-    postgres_password: str = ""
     app_secret_key: str = _DEFAULT_SECRET
     allow_registration: bool = False
     max_upload_mb: int = 25
@@ -50,6 +62,7 @@ class Settings(BaseSettings):
     docs_enabled: bool = False
     log_level: str = "INFO"
     ai_http_timeout: float = 180.0
+    ai_allowed_hosts: str = ""
     media_dir: str = "/data/media"
     telegram_bot_token: str = ""
     geocode_user_agent: str = "DailyJournalApp/1.0 (self-hosted)"
@@ -77,7 +90,7 @@ class Settings(BaseSettings):
         return value.strip().lower()
 
     @model_validator(mode="after")
-    def _validate_production(self) -> "Settings":
+    def _validate_production(self) -> Settings:
         if self.environment != "production":
             return self
 
@@ -86,7 +99,7 @@ class Settings(BaseSettings):
             raise ValueError(
                 "APP_SECRET_KEY must be set to a real value of at least "
                 f"{_MIN_SECRET_LENGTH} characters in production; generate one with "
-                "`python -c \"from cryptography.fernet import Fernet; "
+                '`python -c "from cryptography.fernet import Fernet; '
                 'print(Fernet.generate_key().decode())"`.'
             )
 
@@ -100,16 +113,6 @@ class Settings(BaseSettings):
         if password in _WEAK_DATABASE_PASSWORDS:
             raise ValueError(
                 "DATABASE_URL must contain a strong, non-default database password in production."
-            )
-
-        postgres_password = self.postgres_password.strip()
-        if "postgres_password" not in self.model_fields_set:
-            raise ValueError(
-                "POSTGRES_PASSWORD must be set explicitly in production."
-            )
-        if postgres_password in _WEAK_DATABASE_PASSWORDS:
-            raise ValueError(
-                "POSTGRES_PASSWORD must be a strong, non-default value in production."
             )
 
         return self
@@ -126,7 +129,9 @@ class Settings(BaseSettings):
 
     @property
     def forwarded_allow_ips_list(self) -> list[str]:
-        return [item.strip() for item in re.split(r"[,\s]+", self.forwarded_allow_ips) if item.strip()]
+        return [
+            item.strip() for item in re.split(r"[,\s]+", self.forwarded_allow_ips) if item.strip()
+        ]
 
     @property
     def sqlalchemy_database_url(self) -> str:
@@ -137,6 +142,20 @@ class Settings(BaseSettings):
             return "postgresql+asyncpg://" + url[len("postgresql://") :]
         if url.startswith("postgres://"):
             return "postgresql+asyncpg://" + url[len("postgres://") :]
+        return url
+
+    @property
+    def asyncpg_dsn(self) -> str:
+        """Return DATABASE_URL normalized to a DSN asyncpg accepts."""
+        url = self.database_url.strip()
+        for prefix in (
+            "postgresql+asyncpg://",
+            "postgresql+psycopg://",
+            "postgres+asyncpg://",
+            "postgres://",
+        ):
+            if url.startswith(prefix):
+                return "postgresql://" + url[len(prefix) :]
         return url
 
     @property

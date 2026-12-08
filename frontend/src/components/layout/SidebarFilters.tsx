@@ -1,5 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useId, useMemo, useState } from "react";
 import {
   ChevronDown,
   Image,
@@ -9,29 +8,28 @@ import {
   SlidersHorizontal,
   Sparkles,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useTags } from "../../api/queries";
 import type { TagOut } from "../../api/types";
 import { useSpace } from "../../context/SpaceContext";
+import { FEED_FILTER_KEYS, useFeedFilters, type FeedFilters } from "../../hooks/useFeedFilters";
 import { cn } from "../../lib/utils";
 import { TagChip } from "../ui/TagChip";
 
-export const FILTER_KEYS = [
-  "q",
-  "tags",
-  "date_from",
-  "date_to",
+/** Kept for the feed's clear-all writer; the canonical keys live in the hook. */
+export const FILTER_KEYS = FEED_FILTER_KEYS;
+
+export const TOGGLE_KEYS = [
   "voice",
   "media",
   "review",
   "pinned",
   "has_location",
 ] as const;
+export type ToggleKey = (typeof TOGGLE_KEYS)[number];
 
-const TOGGLE_KEYS = ["voice", "media", "review", "pinned", "has_location"] as const;
-type ToggleKey = (typeof TOGGLE_KEYS)[number];
-
-const FLAG_LABELS: Record<ToggleKey, string> = {
+export const FLAG_LABELS: Record<ToggleKey, string> = {
   voice: "Voice",
   media: "Media",
   review: "Needs review",
@@ -39,87 +37,52 @@ const FLAG_LABELS: Record<ToggleKey, string> = {
   has_location: "Has location",
 };
 
-function isOn(value: string | null) {
-  return value === "1";
+const FLAG_ICONS: Record<ToggleKey, LucideIcon> = {
+  voice: Mic,
+  media: Image,
+  review: Sparkles,
+  pinned: Pin,
+  has_location: MapPin,
+};
+
+function flagValue(filters: FeedFilters, key: ToggleKey): boolean {
+  if (key === "voice") return filters.voice;
+  if (key === "media") return filters.media;
+  if (key === "review") return filters.needsReview;
+  if (key === "pinned") return filters.pinnedOnly;
+  return filters.hasLocation;
 }
 
 export function useActiveFilterCount() {
-  const [searchParams] = useSearchParams();
-  return FILTER_KEYS.reduce((count, key) => {
-    const value = searchParams.get(key);
-    if (!value) return count;
-    if (key === "tags") {
-      return count + (value.split(",").some((slug) => slug.trim()) ? 1 : 0);
-    }
-    if ((TOGGLE_KEYS as readonly string[]).includes(key)) {
-      return count + (isOn(value) ? 1 : 0);
-    }
-    return count + 1;
-  }, 0);
+  const filters = useFeedFilters();
+  return (
+    (filters.query ? 1 : 0) +
+    (filters.tags.trim() ? 1 : 0) +
+    (filters.dateFrom ? 1 : 0) +
+    (filters.dateTo ? 1 : 0) +
+    TOGGLE_KEYS.reduce((count, key) => count + (flagValue(filters, key) ? 1 : 0), 0)
+  );
 }
 
 export function ActiveFilterBar() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useFeedFilters();
   const { selectedSpaceId } = useSpace();
   const { data: scopedTags = [] } = useTags(selectedSpaceId);
-  const query = searchParams.get("q") ?? "";
-  const tagsParam = searchParams.get("tags") ?? "";
-  const dateFrom = searchParams.get("date_from") ?? "";
-  const dateTo = searchParams.get("date_to") ?? "";
   const slugs = useMemo(
     () =>
-      tagsParam
+      filters.tags
         .split(",")
         .map((slug) => slug.trim())
         .filter(Boolean),
-    [tagsParam],
+    [filters.tags],
   );
 
-  const removeParam = (key: (typeof FILTER_KEYS)[number]) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
-  const removeTag = (slug: string) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        const remaining = (next.get("tags") ?? "")
-          .split(",")
-          .map((value) => value.trim())
-          .filter(Boolean)
-          .filter((value) => value !== slug);
-        if (remaining.length) next.set("tags", remaining.join(","));
-        else next.delete("tags");
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
-  const clearAll = () => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        FILTER_KEYS.forEach((key) => next.delete(key));
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
   const chips: { id: string; label: string; remove: () => void }[] = [];
-  if (query) {
+  if (filters.query) {
     chips.push({
       id: "q",
-      label: `Search: “${query}”`,
-      remove: () => removeParam("q"),
+      label: `Search: “${filters.query}”`,
+      remove: () => filters.setParam("q", null),
     });
   }
   slugs.forEach((slug) => {
@@ -127,29 +90,32 @@ export function ActiveFilterBar() {
     chips.push({
       id: `tag-${slug}`,
       label: `#${name}`,
-      remove: () => removeTag(slug),
+      remove: () => {
+        const remaining = slugs.filter((value) => value !== slug);
+        filters.setParam("tags", remaining.join(",") || null);
+      },
     });
   });
-  if (dateFrom) {
+  if (filters.dateFrom) {
     chips.push({
       id: "date_from",
-      label: `From ${dateFrom}`,
-      remove: () => removeParam("date_from"),
+      label: `From ${filters.dateFrom}`,
+      remove: () => filters.setParam("date_from", null),
     });
   }
-  if (dateTo) {
+  if (filters.dateTo) {
     chips.push({
       id: "date_to",
-      label: `To ${dateTo}`,
-      remove: () => removeParam("date_to"),
+      label: `To ${filters.dateTo}`,
+      remove: () => filters.setParam("date_to", null),
     });
   }
   TOGGLE_KEYS.forEach((key) => {
-    if (!isOn(searchParams.get(key))) return;
+    if (!flagValue(filters, key)) return;
     chips.push({
       id: key,
       label: FLAG_LABELS[key],
-      remove: () => removeParam(key),
+      remove: () => filters.setParam(key, null),
     });
   });
 
@@ -174,7 +140,7 @@ export function ActiveFilterBar() {
       ))}
       <button
         type="button"
-        onClick={clearAll}
+        onClick={filters.clearFilters}
         className="ml-auto text-[11px] font-semibold text-teal-800 hover:underline dark:text-teal-200"
       >
         Clear all
@@ -191,30 +157,19 @@ export function SidebarFilters({
   embedded?: boolean;
 }) {
   const { selectedSpaceId } = useSpace();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useFeedFilters();
   const [open, setOpen] = useState(defaultOpen);
   const [tagQuery, setTagQuery] = useState("");
   const dateFromId = useId();
   const dateToId = useId();
 
-  const tagsParam = searchParams.get("tags") ?? "";
-  const query = searchParams.get("q") ?? "";
-  const dateFrom = searchParams.get("date_from") ?? "";
-  const dateTo = searchParams.get("date_to") ?? "";
-  const voice = isOn(searchParams.get("voice"));
-  const media = isOn(searchParams.get("media"));
-  const review = isOn(searchParams.get("review"));
-  const pinned = isOn(searchParams.get("pinned"));
-  const hasLocation = isOn(searchParams.get("has_location"));
-  const dateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
-
   const slugs = useMemo(
     () =>
-      tagsParam
+      filters.tags
         .split(",")
         .map((slug) => slug.trim())
         .filter(Boolean),
-    [tagsParam],
+    [filters.tags],
   );
 
   const { data: scopedTags = [] } = useTags(selectedSpaceId);
@@ -244,23 +199,8 @@ export function SidebarFilters({
     [tagSuggestions, slugs],
   );
 
-  const setParam = useCallback(
-    (key: string, value: string | null) => {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          if (value === null || value === "") next.delete(key);
-          else next.set(key, value);
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setSearchParams],
-  );
-
   const setTags = (next: string[]) => {
-    setParam("tags", next.join(",") || null);
+    filters.setParam("tags", next.join(",") || null);
   };
 
   const toggleTag = (slug: string) => {
@@ -277,45 +217,31 @@ export function SidebarFilters({
   };
 
   const toggleFlag = (key: ToggleKey) => {
-    setParam(key, isOn(searchParams.get(key)) ? null : "1");
+    filters.setParam(key, flagValue(filters, key) ? null : "1");
   };
 
-  const clearFilters = () => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        FILTER_KEYS.forEach((key) => next.delete(key));
-        return next;
-      },
-      { replace: true },
-    );
+  const clearAll = () => {
+    filters.clearFilters();
     setTagQuery("");
   };
 
-  const activeCount =
-    (query ? 1 : 0) +
-    (slugs.length ? 1 : 0) +
-    (dateFrom ? 1 : 0) +
-    (dateTo ? 1 : 0) +
-    (voice ? 1 : 0) +
-    (media ? 1 : 0) +
-    (review ? 1 : 0) +
-    (pinned ? 1 : 0) +
-    (hasLocation ? 1 : 0);
+  const activeCount = useActiveFilterCount();
+  const chipClass =
+    "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition";
 
   const panel = (
     <div className="space-y-3">
-      {query ? (
+      {filters.query ? (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-600 dark:text-stone-300">
           <span className="font-semibold uppercase tracking-wide text-stone-600 dark:text-stone-300">
             Search
           </span>
           <span className="chip inline-flex max-w-full items-center truncate border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
-            “{query}”
+            “{filters.query}”
           </span>
           <button
             type="button"
-            onClick={() => setParam("q", null)}
+            onClick={() => filters.setParam("q", null)}
             className="shrink-0 font-medium text-teal-700 hover:underline dark:text-teal-300"
           >
             Clear
@@ -385,11 +311,11 @@ export function SidebarFilters({
           <input
             id={dateFromId}
             type="date"
-            value={dateFrom}
-            onChange={(event) => setParam("date_from", event.target.value || null)}
+            value={filters.dateFrom}
+            onChange={(event) => filters.setParam("date_from", event.target.value || null)}
             className="input min-h-11 min-w-0 flex-1 py-1 text-xs sm:min-h-0"
             aria-label="From date"
-            aria-invalid={dateRangeInvalid || undefined}
+            aria-invalid={filters.dateRangeInvalid || undefined}
           />
         </div>
         <div className="flex items-center gap-2">
@@ -402,93 +328,50 @@ export function SidebarFilters({
           <input
             id={dateToId}
             type="date"
-            value={dateTo}
-            onChange={(event) => setParam("date_to", event.target.value || null)}
+            value={filters.dateTo}
+            onChange={(event) => filters.setParam("date_to", event.target.value || null)}
             className="input min-h-11 min-w-0 flex-1 py-1 text-xs sm:min-h-0"
             aria-label="To date"
-            aria-invalid={dateRangeInvalid || undefined}
+            aria-invalid={filters.dateRangeInvalid || undefined}
           />
         </div>
       </div>
 
-      {dateRangeInvalid ? (
+      {filters.dateRangeInvalid ? (
         <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
           The “From” date must be on or before the “To” date.
         </p>
       ) : null}
 
       <div className="flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          aria-pressed={voice}
-          onClick={() => toggleFlag("voice")}
-          className={cn(
-            "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition",
-            voice
-              ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-              : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-          )}
-        >
-          <Mic className="h-3.5 w-3.5" /> Voice
-        </button>
-        <button
-          type="button"
-          aria-pressed={media}
-          onClick={() => toggleFlag("media")}
-          className={cn(
-            "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition",
-            media
-              ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-              : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-          )}
-        >
-          <Image className="h-3.5 w-3.5" /> Media
-        </button>
-        <button
-          type="button"
-          aria-pressed={review}
-          onClick={() => toggleFlag("review")}
-          className={cn(
-            "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition",
-            review
-              ? "border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
-              : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-          )}
-        >
-          <Sparkles className="h-3.5 w-3.5" /> Needs review
-        </button>
-        <button
-          type="button"
-          aria-pressed={pinned}
-          onClick={() => toggleFlag("pinned")}
-          className={cn(
-            "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition",
-            pinned
-              ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-              : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-          )}
-        >
-          <Pin className="h-3.5 w-3.5" /> Pinned
-        </button>
-        <button
-          type="button"
-          aria-pressed={hasLocation}
-          onClick={() => toggleFlag("has_location")}
-          className={cn(
-            "chip inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap border px-2.5 text-xs transition",
-            hasLocation
-              ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-              : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-          )}
-        >
-          <MapPin className="h-3.5 w-3.5" /> Has location
-        </button>
+        {TOGGLE_KEYS.map((key) => {
+          const Icon = FLAG_ICONS[key];
+          const active = flagValue(filters, key);
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggleFlag(key)}
+              className={cn(
+                chipClass,
+                active
+                  ? key === "review"
+                    ? "border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
+                    : "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
+                  : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" /> {FLAG_LABELS[key]}
+            </button>
+          );
+        })}
       </div>
 
       {activeCount > 0 ? (
         <button
           type="button"
-          onClick={clearFilters}
+          onClick={clearAll}
           className="inline-flex min-h-11 min-w-11 items-center text-xs font-medium text-teal-700 hover:underline dark:text-teal-300 sm:min-h-0 sm:min-w-0"
         >
           Clear filters

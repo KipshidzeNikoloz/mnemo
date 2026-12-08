@@ -1,11 +1,12 @@
 """Per-stage processing: ffmpeg transcription and text enrichment."""
+
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -21,7 +22,6 @@ from app.ai.providers import (
 from app.common.documents import extract_document_text
 from app.common.note_links import extract_note_links, render_note_links
 from app.common.notes import sync_note_derived, upsert_ai_tags
-from app.config import get_settings
 from app.db.base import SessionLocal, request_wake_after_commit
 from app.db.models import (
     Attachment,
@@ -34,6 +34,7 @@ from app.db.models import (
     User,
 )
 from app.services.ai_settings_service import resolved_settings
+from app.services.storage_service import attachment_path
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ AUDIO_CONVERT_TIMEOUT = 300.0
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _pending_base(note: Note) -> dict:
@@ -124,10 +125,8 @@ async def _convert_to_wav(source: Path, destination: str) -> None:
     except FileNotFoundError as exc:
         raise RuntimeError("ffmpeg is not available") from exc
     try:
-        _, stderr = await asyncio.wait_for(
-            process.communicate(), timeout=AUDIO_CONVERT_TIMEOUT
-        )
-    except asyncio.TimeoutError:
+        _, stderr = await asyncio.wait_for(process.communicate(), timeout=AUDIO_CONVERT_TIMEOUT)
+    except TimeoutError:
         _kill_process(process)
         await process.wait()
         raise RuntimeError("ffmpeg timed out converting audio") from None
@@ -168,7 +167,7 @@ async def _handle_transcribe(db, job: ProcessingJob) -> None:
     if not audio_config_present(resolved):
         raise RuntimeError("Audio transcription provider is not configured")
 
-    source = Path(get_settings().media_dir) / attachment.storage_key
+    source = attachment_path(attachment.storage_key)
     if not source.is_file():
         raise RuntimeError("Audio file is missing from storage")
 
@@ -194,9 +193,7 @@ async def _handle_transcribe(db, job: ProcessingJob) -> None:
     attachment.transcript = transcript
     # Serialize concurrent transcripts for the same note so the combination
     # always sees every committed attachment transcript.
-    await db.execute(
-        select(Note.id).where(Note.id == note.id).with_for_update()
-    )
+    await db.execute(select(Note.id).where(Note.id == note.id).with_for_update())
     audio_attachments = list(
         (
             await db.execute(
@@ -238,9 +235,7 @@ async def _handle_transcribe(db, job: ProcessingJob) -> None:
     else:
         chain_tasks = None
         chain = bool(
-            resolved.get("auto_title")
-            or resolved.get("auto_summary")
-            or resolved.get("auto_tags")
+            resolved.get("auto_title") or resolved.get("auto_summary") or resolved.get("auto_tags")
         )
     if chain and text_config_present(resolved):
         await db.flush()
@@ -266,9 +261,7 @@ async def _handle_transcribe(db, job: ProcessingJob) -> None:
 def _combine_transcript(note: Note, attachments: list[Attachment]) -> str:
     attachment_parts = [
         text.strip()
-        for text in (
-            item.transcript for item in attachments if item.kind == AttachmentKind.audio
-        )
+        for text in (item.transcript for item in attachments if item.kind == AttachmentKind.audio)
         if text and text.strip()
     ]
     parts: list[str] = []
@@ -332,9 +325,7 @@ async def _handle_enrich(db, job: ProcessingJob) -> None:
         return
 
     attachments = list(
-        (
-            await db.execute(select(Attachment).where(Attachment.note_id == note.id))
-        ).scalars()
+        (await db.execute(select(Attachment).where(Attachment.note_id == note.id))).scalars()
     )
     transcript = _combine_transcript(note, attachments)
 
@@ -348,7 +339,7 @@ async def _handle_enrich(db, job: ProcessingJob) -> None:
             break
         text = await asyncio.to_thread(
             extract_document_text,
-            Path(get_settings().media_dir) / item.storage_key,
+            attachment_path(item.storage_key),
             item.mime_type,
             item.original_filename,
         )
@@ -359,11 +350,7 @@ async def _handle_enrich(db, job: ProcessingJob) -> None:
         document_chars += len(chunk)
     document_text = "\n\n".join(document_chunks)
 
-    if (
-        not (note.body or "").strip()
-        and not transcript.strip()
-        and not document_text.strip()
-    ):
+    if not (note.body or "").strip() and not transcript.strip() and not document_text.strip():
         job.status = JobStatus.completed
         job.error_message = None
         job.finished_at = _now()
@@ -419,25 +406,17 @@ async def _handle_enrich(db, job: ProcessingJob) -> None:
     provider = text_provider_from_settings(resolved)
     result = await provider.enrich(messages)
     title = (
-        result.get("title")
-        if enabled["title"] and isinstance(result.get("title"), str)
-        else None
+        result.get("title") if enabled["title"] and isinstance(result.get("title"), str) else None
     )
     summary = (
         result.get("summary")
         if enabled["summary"] and isinstance(result.get("summary"), str)
         else None
     )
-    tags = (
-        result.get("tags")
-        if enabled["tags"] and isinstance(result.get("tags"), list)
-        else []
-    )
+    tags = result.get("tags") if enabled["tags"] and isinstance(result.get("tags"), list) else []
 
     if resolved.get("review_mode") == "auto_apply":
-        explicit_title = (
-            job.requested_tasks is not None and "title" in job.requested_tasks
-        )
+        explicit_title = job.requested_tasks is not None and "title" in job.requested_tasks
         if title and (explicit_title or not (note.title or "").strip()):
             note.title = title.strip()
         if summary:
@@ -473,7 +452,7 @@ async def _schedule_failure(db, job_id, exc: Exception) -> None:
         if attempts < int(job.max_attempts or 0):
             job.status = JobStatus.queued
             job.run_after = datetime.fromtimestamp(
-                _now().timestamp() + 2**max(attempts, 1), tz=timezone.utc
+                _now().timestamp() + 2 ** max(attempts, 1), tz=UTC
             )
             job.finished_at = None
             await db.commit()

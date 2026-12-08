@@ -1,9 +1,10 @@
 """Account registration, login and profile mutation helpers."""
+
 from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
@@ -58,20 +59,14 @@ def validate_timezone_name(name: str) -> str:
 
 
 async def _conflict_check(db: AsyncSession, email: str, username: str) -> None:
-    email_hit = await db.scalar(
-        select(User.id).where(func.lower(User.email) == email.lower())
-    )
+    email_hit = await db.scalar(select(User.id).where(func.lower(User.email) == email.lower()))
     if email_hit is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
-        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     username_hit = await db.scalar(
         select(User.id).where(func.lower(User.username) == username.lower())
     )
     if username_hit is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
-        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
 
 async def _lock_registration(db: AsyncSession) -> None:
@@ -100,9 +95,7 @@ async def set_registration_enabled(db: AsyncSession, enabled: bool) -> None:
     await set_setting(db, ALLOW_REGISTRATION_KEY, bool(enabled))
 
 
-async def _consume_registration_invite(
-    db: AsyncSession, raw_token: str
-) -> RegistrationInvite:
+async def _consume_registration_invite(db: AsyncSession, raw_token: str) -> RegistrationInvite:
     token_hash = hash_token(raw_token)
     result = await db.execute(
         select(RegistrationInvite)
@@ -110,7 +103,7 @@ async def _consume_registration_invite(
         .with_for_update()
     )
     invite = result.scalar_one_or_none()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if (
         invite is None
         or invite.revoked_at is not None
@@ -139,7 +132,7 @@ async def create_registration_invite(
         created_by=created_by,
         max_uses=max_uses,
         uses_count=0,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=expires_in_days),
+        expires_at=datetime.now(UTC) + timedelta(days=expires_in_days),
     )
     db.add(invite)
     await db.flush()
@@ -153,21 +146,15 @@ async def list_registration_invites(db: AsyncSession) -> list[RegistrationInvite
     return list(result.scalars())
 
 
-async def revoke_registration_invite(
-    db: AsyncSession, invite_id: uuid.UUID
-) -> RegistrationInvite:
+async def revoke_registration_invite(db: AsyncSession, invite_id: uuid.UUID) -> RegistrationInvite:
     result = await db.execute(
-        select(RegistrationInvite)
-        .where(RegistrationInvite.id == invite_id)
-        .with_for_update()
+        select(RegistrationInvite).where(RegistrationInvite.id == invite_id).with_for_update()
     )
     invite = result.scalar_one_or_none()
     if invite is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
     if invite.revoked_at is None:
-        invite.revoked_at = datetime.now(timezone.utc)
+        invite.revoked_at = datetime.now(UTC)
         await db.flush()
     return invite
 
@@ -224,14 +211,11 @@ async def register_user(
     return user
 
 
-async def authenticate_user(
-    db: AsyncSession, identifier: str, password: str
-) -> User:
+async def authenticate_user(db: AsyncSession, identifier: str, password: str) -> User:
     value = identifier.strip()
     result = await db.execute(
         select(User).where(
-            (func.lower(User.email) == value.lower())
-            | (func.lower(User.username) == value.lower())
+            (func.lower(User.email) == value.lower()) | (func.lower(User.username) == value.lower())
         )
     )
     user = result.scalars().first()

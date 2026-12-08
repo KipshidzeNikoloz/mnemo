@@ -1,4 +1,5 @@
 """Note creation, serialisation and tenant-scoped query helpers."""
+
 from __future__ import annotations
 
 import uuid
@@ -6,12 +7,13 @@ from datetime import date, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, inspect as sa_inspect, select
+from sqlalchemy import func, select
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
-from app.common.dateparse import local_today, normalize_tag_name, slugify
-from app.common.notes import sync_note_derived
+from app.common.dateparse import local_today
+from app.common.notes import sync_note_derived, upsert_note_tags
 from app.db.models import (
     Attachment,
     AttachmentKind,
@@ -25,13 +27,11 @@ from app.db.models import (
     ProcessingJob,
     SpaceRole,
     Tag,
-    TagSource,
     User,
 )
 from app.security.deps import get_space_member
 from app.services.storage_service import (
-    attachment_thumb_url,
-    attachment_url,
+    attachment_dto,
     delete_storage_keys,
     save_uploads,
 )
@@ -77,8 +77,7 @@ def ensure_note_has_content(
 ) -> None:
     """Reject notes that carry no text, attachment or location."""
     has_text = any(
-        value and value.strip()
-        for value in (body, title, summary, transcript_text, location_name)
+        value and value.strip() for value in (body, title, summary, transcript_text, location_name)
     )
     if has_text or attachment_count > 0 or latitude is not None or longitude is not None:
         return
@@ -142,9 +141,7 @@ def _location_source(value: Any, fallback: LocationSource) -> LocationSource:
         raise _bad("Invalid location_source") from None
 
 
-def resolve_location_snapshot(
-    payload: dict[str, Any], user: User
-) -> dict[str, Any]:
+def resolve_location_snapshot(payload: dict[str, Any], user: User) -> dict[str, Any]:
     """New-note location semantics: explicit keys win, else snapshot user defaults."""
     explicit = any(key in payload for key in LOCATION_KEYS)
     if explicit:
@@ -173,9 +170,7 @@ def resolve_location_snapshot(
         and user.default_longitude is not None
     ):
         try:
-            lat, lng = validate_coordinates(
-                user.default_latitude, user.default_longitude
-            )
+            lat, lng = validate_coordinates(user.default_latitude, user.default_longitude)
         except HTTPException:
             lat, lng = None, None
         if lat is not None and lng is not None:
@@ -191,53 +186,6 @@ def resolve_location_snapshot(
         "longitude": None,
         "location_source": LocationSource.none,
     }
-
-
-async def attach_manual_tags(
-    db: AsyncSession, note: Note, names: list[str] | None
-) -> None:
-    """Upsert scoped Tag rows and manual NoteTag links, deduping by slug."""
-    seen: set[str] = set()
-    for raw in names or []:
-        if not isinstance(raw, str):
-            continue
-        name = normalize_tag_name(raw)
-        if not name:
-            continue
-        slug = slugify(name)
-        if slug in seen:
-            continue
-        seen.add(slug)
-        query = select(Tag)
-        if note.space_id is not None:
-            query = query.where(Tag.space_id == note.space_id)
-        else:
-            query = query.where(
-                Tag.owner_user_id == note.author_id, Tag.space_id.is_(None)
-            )
-        tag = (await db.execute(query.where(Tag.slug == slug))).scalar_one_or_none()
-        if tag is None:
-            from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-            await db.execute(
-                pg_insert(Tag)
-                .values(
-                    owner_user_id=None if note.space_id else note.author_id,
-                    space_id=note.space_id,
-                    name=name,
-                    slug=slug,
-                )
-                .on_conflict_do_nothing()
-            )
-            tag = (await db.execute(query.where(Tag.slug == slug))).scalar_one()
-        from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-        await db.execute(
-            pg_insert(NoteTag)
-            .values(note_id=note.id, tag_id=tag.id, source=TagSource.manual)
-            .on_conflict_do_nothing()
-        )
-    await db.flush()
 
 
 async def create_note(
@@ -320,7 +268,7 @@ async def create_note(
         await db.flush()
 
         await sync_note_derived(db, note, user.timezone or "UTC")
-        await attach_manual_tags(db, note, list(tags) if tags else None)
+        await upsert_note_tags(db, note, list(tags) if tags else None)
 
         attachments = await save_uploads(db, user, note.id, list(uploads or []))
         for attachment in attachments:
@@ -389,22 +337,6 @@ def _author_out(user: User | None) -> dict[str, Any]:
     }
 
 
-def _attachment_out(attachment: Attachment) -> dict[str, Any]:
-    return {
-        "id": attachment.id,
-        "kind": attachment.kind.value
-        if isinstance(attachment.kind, AttachmentKind)
-        else str(attachment.kind),
-        "mime_type": attachment.mime_type,
-        "original_filename": attachment.original_filename,
-        "size_bytes": attachment.size_bytes,
-        "duration_seconds": attachment.duration_seconds,
-        "transcript": attachment.transcript,
-        "url": attachment_url(attachment),
-        "thumb_url": attachment_thumb_url(attachment),
-    }
-
-
 async def _refresh_expired(db: AsyncSession, notes: list[Note]) -> None:
     """Reload server-generated columns (e.g. updated_at) before reading them.
 
@@ -418,9 +350,7 @@ async def _refresh_expired(db: AsyncSession, notes: list[Note]) -> None:
             await db.refresh(note)
 
 
-async def serialize_notes(
-    db: AsyncSession, notes: list[Note], viewer: User
-) -> list[dict[str, Any]]:
+async def serialize_notes(db: AsyncSession, notes: list[Note]) -> list[dict[str, Any]]:
     """Serialise a batch with bulk lookups (no per-note N+1 queries)."""
     if not notes:
         return []
@@ -446,15 +376,11 @@ async def serialize_notes(
         )
 
     attachment_rows = await db.execute(
-        select(Attachment)
-        .where(Attachment.note_id.in_(ids))
-        .order_by(Attachment.created_at)
+        select(Attachment).where(Attachment.note_id.in_(ids)).order_by(Attachment.created_at)
     )
-    attachments_by_note: dict[uuid.UUID, list[dict[str, Any]]] = {
-        note_id: [] for note_id in ids
-    }
+    attachments_by_note: dict[uuid.UUID, list[dict[str, Any]]] = {note_id: [] for note_id in ids}
     for attachment in attachment_rows.scalars().all():
-        attachments_by_note[attachment.note_id].append(_attachment_out(attachment))
+        attachments_by_note[attachment.note_id].append(attachment_dto(attachment))
 
     ref_rows = await db.execute(
         select(NoteDateRef)
@@ -493,12 +419,8 @@ async def serialize_notes(
             job.note_id,
             {
                 "id": job.id,
-                "stage": job.stage.value
-                if hasattr(job.stage, "value")
-                else str(job.stage),
-                "status": job.status.value
-                if hasattr(job.status, "value")
-                else str(job.status),
+                "stage": job.stage.value if hasattr(job.stage, "value") else str(job.stage),
+                "status": job.status.value if hasattr(job.status, "value") else str(job.status),
             },
         )
 
@@ -520,9 +442,7 @@ async def serialize_notes(
                 "location_source": note.location_source.value
                 if hasattr(note.location_source, "value")
                 else str(note.location_source),
-                "source": note.source.value
-                if hasattr(note.source, "value")
-                else str(note.source),
+                "source": note.source.value if hasattr(note.source, "value") else str(note.source),
                 "tags": tags_by_note.get(note.id, []),
                 "attachments": attachments_by_note.get(note.id, []),
                 "date_refs": refs_by_note.get(note.id, []),
@@ -540,6 +460,6 @@ async def serialize_notes(
     return result
 
 
-async def serialize_note(db: AsyncSession, note: Note, user: User) -> dict[str, Any]:
-    rows = await serialize_notes(db, [note], user)
+async def serialize_note(db: AsyncSession, note: Note) -> dict[str, Any]:
+    rows = await serialize_notes(db, [note])
     return rows[0]

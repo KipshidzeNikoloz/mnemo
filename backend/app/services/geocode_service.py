@@ -1,4 +1,5 @@
 """Nominatim geocoding proxy with serialized calls and a small in-memory TTL cache."""
+
 from __future__ import annotations
 
 import asyncio
@@ -146,24 +147,16 @@ async def search_places(q: str) -> list[dict]:
                 type(exc).__name__,
                 status_code=exc.response.status_code,
             )
-            raise GeocodingUnavailableError(
-                "geocoding upstream request failed"
-            ) from exc
+            raise GeocodingUnavailableError("geocoding upstream request failed") from exc
         except Exception as exc:  # noqa: BLE001 - transport boundary, surfaced as 502
             _log_upstream_failure(len(query), type(exc).__name__)
-            raise GeocodingUnavailableError(
-                "geocoding upstream request failed"
-            ) from exc
+            raise GeocodingUnavailableError("geocoding upstream request failed") from exc
         finally:
             _last_call = time.monotonic()
 
         if not isinstance(payload, list):
-            _log_upstream_failure(
-                len(query), "MalformedPayload", malformed_payload=True
-            )
-            raise GeocodingUnavailableError(
-                "geocoding upstream returned an unexpected payload"
-            )
+            _log_upstream_failure(len(query), "MalformedPayload", malformed_payload=True)
+            raise GeocodingUnavailableError("geocoding upstream returned an unexpected payload")
 
         results = _parse_results(payload)
         _cache_put(key, results, time.monotonic())

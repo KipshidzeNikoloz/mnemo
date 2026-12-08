@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.3.4", "pytest-asyncio>=0.25.0"]
+dev = ["pytest>=8.3.4", "pytest-asyncio>=0.25.0", "ruff>=0.9.0"]
 
 [build-system]
 requires = ["hatchling"]
@@ -36,3 +36,17 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/api/v1/*.py" = ["B008"]
+"app/security/deps.py" = ["B008"]
+"app/db/models.py" = ["UP042"]
+"tests/conftest.py" = ["E402"]
+"alembic/versions/*.py" = ["E501"]

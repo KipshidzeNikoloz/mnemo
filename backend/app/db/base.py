@@ -1,4 +1,5 @@
 """Async SQLAlchemy engine, session factory and FastAPI dependency."""
+
 from __future__ import annotations
 
 import os
@@ -53,17 +54,6 @@ async def get_db() -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as session:
         try:
             yield session
-        except Exception:
-            await session.rollback()
-            raise
-
-
-async def session_scope() -> AsyncIterator[AsyncSession]:
-    """Async context manager for non-FastAPI code (worker, bot)."""
-    async with SessionLocal() as session:
-        try:
-            yield session
-            await session.commit()
         except Exception:
             await session.rollback()
             raise

@@ -1,11 +1,12 @@
 """Notes CRUD, feed filtering, uploads and reprocessing."""
+
 from __future__ import annotations
 
 import base64
 import json
 import uuid
+from datetime import UTC, datetime
 from datetime import date as Date
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -68,7 +69,7 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         timestamp, identifier = raw.split("|", 1)
         created_at = datetime.fromisoformat(timestamp)
         if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
+            created_at = created_at.replace(tzinfo=UTC)
         return created_at, uuid.UUID(identifier)
     except (ValueError, TypeError, UnicodeDecodeError, AttributeError):
         raise _unsatisfiable("Invalid cursor") from None
@@ -96,9 +97,7 @@ def _ensure_live(note: Note) -> Note:
     return note
 
 
-async def _require_trash_permission(
-    db: AsyncSession, user: User, note: Note
-) -> None:
+async def _require_trash_permission(db: AsyncSession, user: User, note: Note) -> None:
     """Restore/permanent-delete is limited to the author or the space owner."""
     if note.space_id is None:
         if note.author_id != user.id:
@@ -114,9 +113,7 @@ async def _require_trash_permission(
 
 def _trash_scope(user: User):
     """Notes the caller may restore: personal, owned spaces, or their own space notes."""
-    member_spaces = select(SpaceMember.space_id).where(
-        SpaceMember.user_id == user.id
-    )
+    member_spaces = select(SpaceMember.space_id).where(SpaceMember.user_id == user.id)
     owner_spaces = select(SpaceMember.space_id).where(
         SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.owner
     )
@@ -162,9 +159,7 @@ async def list_notes(
 
     audio_filter = has_audio if has_audio is not None else voice
     media_filter = has_media if has_media is not None else media
-    review_filter = (
-        has_pending_review if has_pending_review is not None else needs_review
-    )
+    review_filter = has_pending_review if has_pending_review is not None else needs_review
 
     query = select(Note).where(accessible_filter(user, space_id))
     tag_scope = (
@@ -212,13 +207,9 @@ async def list_notes(
             else Note.pending_suggestion.is_(None)
         )
     if pinned is not None:
-        query = query.where(
-            Note.pinned_at.is_not(None) if pinned else Note.pinned_at.is_(None)
-        )
+        query = query.where(Note.pinned_at.is_not(None) if pinned else Note.pinned_at.is_(None))
     if has_location is not None:
-        query = query.where(
-            Note.latitude.is_not(None) if has_location else Note.latitude.is_(None)
-        )
+        query = query.where(Note.latitude.is_not(None) if has_location else Note.latitude.is_(None))
 
     has_filters = bool(
         (q and q.strip())
@@ -250,8 +241,7 @@ async def list_notes(
 
     if page is not None:
         total = int(
-            await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
-            or 0
+            await db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
         )
         offset = (page - 1) * per_page
         page_rows = list(
@@ -261,12 +251,14 @@ async def list_notes(
                     .offset(offset)
                     .limit(per_page)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         )
         return {
-            "items": await serialize_notes(db, page_rows, user),
+            "items": await serialize_notes(db, page_rows),
             "next_cursor": None,
-            "pinned": await serialize_notes(db, pinned_notes, user),
+            "pinned": await serialize_notes(db, pinned_notes),
             "page": page,
             "per_page": per_page,
             "total": total,
@@ -286,8 +278,8 @@ async def list_notes(
     rows = list((await db.execute(query)).scalars().all())
     has_more = len(rows) > limit
     page_rows = rows[:limit]
-    items = await serialize_notes(db, page_rows, user)
-    pinned = await serialize_notes(db, pinned_notes, user)
+    items = await serialize_notes(db, page_rows)
+    pinned = await serialize_notes(db, pinned_notes)
     next_cursor = None
     if has_more and page_rows:
         next_cursor = _encode_cursor(page_rows[-1].created_at, page_rows[-1].id)
@@ -331,7 +323,7 @@ async def create_note_endpoint(
             raise _unsatisfiable("payload must be a JSON object")
         data = parsed
     note = await create_note(db, user, data, uploads=uploads)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.get("/trash", response_model=NoteListOut)
@@ -354,19 +346,14 @@ async def list_trash(
     order = (Note.deleted_at.desc(), Note.id.desc())
     if page is not None:
         total = int(
-            await db.scalar(
-                select(func.count()).select_from(base.order_by(None).subquery())
-            )
-            or 0
+            await db.scalar(select(func.count()).select_from(base.order_by(None).subquery())) or 0
         )
         offset = (page - 1) * per_page
         rows = list(
-            (
-                await db.execute(base.order_by(*order).offset(offset).limit(per_page))
-            ).scalars().all()
+            (await db.execute(base.order_by(*order).offset(offset).limit(per_page))).scalars().all()
         )
         return {
-            "items": await serialize_notes(db, rows, user),
+            "items": await serialize_notes(db, rows),
             "next_cursor": None,
             "pinned": [],
             "page": page,
@@ -375,11 +362,9 @@ async def list_trash(
             "pages": (total + per_page - 1) // per_page if total else 0,
         }
 
-    rows = list(
-        (await db.execute(base.order_by(*order).limit(limit))).scalars().all()
-    )
+    rows = list((await db.execute(base.order_by(*order).limit(limit))).scalars().all())
     return {
-        "items": await serialize_notes(db, rows, user),
+        "items": await serialize_notes(db, rows),
         "next_cursor": None,
         "pinned": [],
         "page": None,
@@ -396,7 +381,7 @@ async def get_note(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     note = _ensure_live(await get_note_access(db, user, note_id, "read"))
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.patch("/{note_id}", response_model=NoteOut)
@@ -420,9 +405,7 @@ async def update_note(
         note.summary = payload.summary if payload.summary not in (None, "") else None
     if "transcript_text" in fields:
         transcript = payload.transcript_text
-        note.transcript_text = (
-            transcript.strip() if transcript and transcript.strip() else None
-        )
+        note.transcript_text = transcript.strip() if transcript and transcript.strip() else None
         audio_rows = await db.execute(
             select(Attachment).where(
                 Attachment.note_id == note.id,
@@ -442,9 +425,7 @@ async def update_note(
     if location_keys & fields:
         latitude = payload.latitude if "latitude" in fields else note.latitude
         longitude = payload.longitude if "longitude" in fields else note.longitude
-        location_name = (
-            payload.location_name if "location_name" in fields else note.location_name
-        )
+        location_name = payload.location_name if "location_name" in fields else note.location_name
         latitude, longitude = validate_coordinates(latitude, longitude)
         if "location_source" in fields and payload.location_source not in (None, ""):
             try:
@@ -463,9 +444,7 @@ async def update_note(
         else:
             note.latitude = latitude
             note.longitude = longitude
-            note.location_name = (
-                str(location_name) if location_name not in (None, "") else None
-            )
+            note.location_name = str(location_name) if location_name not in (None, "") else None
             note.location_source = source
 
     content_fields = {"body", "title", "summary", "transcript_text"}
@@ -488,14 +467,10 @@ async def update_note(
         if payload.pinned:
             if note.space_id is not None:
                 await db.execute(
-                    select(Space.id)
-                    .where(Space.id == note.space_id)
-                    .with_for_update()
+                    select(Space.id).where(Space.id == note.space_id).with_for_update()
                 )
             else:
-                await db.execute(
-                    select(User.id).where(User.id == user.id).with_for_update()
-                )
+                await db.execute(select(User.id).where(User.id == user.id).with_for_update())
             pinned_count = await db.scalar(
                 select(func.count(Note.id)).where(
                     accessible_filter(user, note.space_id),
@@ -504,10 +479,8 @@ async def update_note(
                 )
             )
             if int(pinned_count or 0) >= 3:
-                raise HTTPException(
-                    status_code=409, detail="You can pin at most 3 notes"
-                )
-            note.pinned_at = datetime.now(timezone.utc)
+                raise HTTPException(status_code=409, detail="You can pin at most 3 notes")
+            note.pinned_at = datetime.now(UTC)
         else:
             note.pinned_at = None
 
@@ -516,7 +489,7 @@ async def update_note(
 
     await db.commit()
     await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.delete("/{note_id}")
@@ -527,7 +500,7 @@ async def delete_note(
 ) -> dict[str, Any]:
     note = await get_note_access(db, user, note_id, "delete")
     if note.deleted_at is None:
-        note.deleted_at = datetime.now(timezone.utc)
+        note.deleted_at = datetime.now(UTC)
         note.pinned_at = None
         await db.commit()
         await db.refresh(note)
@@ -561,7 +534,7 @@ async def restore_note(
         note.deleted_at = None
         await db.commit()
         await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.delete("/{note_id}/permanent")
@@ -601,9 +574,7 @@ async def reprocess_note(
     resolved = resolved_settings(author) if author is not None else {}
     if tasks is None:
         needs_audio = bool(resolved.get("auto_transcribe"))
-        needs_text = any(
-            resolved.get(flag) for flag in ("auto_title", "auto_summary", "auto_tags")
-        )
+        needs_text = any(resolved.get(flag) for flag in ("auto_title", "auto_summary", "auto_tags"))
     else:
         needs_audio = "transcribe" in tasks
         needs_text = any(task in tasks for task in ("title", "summary", "tags"))
@@ -639,7 +610,7 @@ async def reprocess_note(
     )
     await db.commit()
     await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.post("/{note_id}/tags", response_model=NoteOut)
@@ -695,7 +666,7 @@ async def add_note_tag(
     )
     await db.commit()
     await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.delete("/{note_id}/tags/{tag_id}", response_model=NoteOut)
@@ -706,12 +677,10 @@ async def remove_note_tag(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     note = _ensure_live(await get_note_access(db, user, note_id, "write"))
-    await db.execute(
-        delete(NoteTag).where(NoteTag.note_id == note.id, NoteTag.tag_id == tag_id)
-    )
+    await db.execute(delete(NoteTag).where(NoteTag.note_id == note.id, NoteTag.tag_id == tag_id))
     await db.commit()
     await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.post("/{note_id}/attachments", response_model=list[AttachmentOut])

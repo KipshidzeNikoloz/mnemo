@@ -1,11 +1,12 @@
 """Server-side opaque sessions stored as SHA-256 hashes; cookie auth for API and media."""
+
 from __future__ import annotations
 
 import hashlib
 import logging
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Response
 from sqlalchemy import delete, select
@@ -26,10 +27,8 @@ def hash_session_token(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-async def prune_expired_sessions(
-    db: AsyncSession, *, user_id: uuid.UUID | None = None
-) -> int:
-    stmt = delete(Session).where(Session.expires_at <= datetime.now(timezone.utc))
+async def prune_expired_sessions(db: AsyncSession, *, user_id: uuid.UUID | None = None) -> int:
+    stmt = delete(Session).where(Session.expires_at <= datetime.now(UTC))
     if user_id is not None:
         stmt = stmt.where(Session.user_id == user_id)
     result = await db.execute(stmt)
@@ -73,7 +72,7 @@ async def create_session(db: AsyncSession, user_id: uuid.UUID) -> str:
         Session(
             token_hash=hash_session_token(raw),
             user_id=user_id,
-            expires_at=datetime.now(timezone.utc) + timedelta(days=SESSION_TTL_DAYS),
+            expires_at=datetime.now(UTC) + timedelta(days=SESSION_TTL_DAYS),
         )
     )
     await db.flush()
@@ -84,20 +83,14 @@ async def create_session(db: AsyncSession, user_id: uuid.UUID) -> str:
 async def delete_session(db: AsyncSession, raw: str | None) -> None:
     if not raw:
         return
-    await db.execute(
-        delete(Session).where(Session.token_hash == hash_session_token(raw))
-    )
+    await db.execute(delete(Session).where(Session.token_hash == hash_session_token(raw)))
     await db.flush()
 
 
-async def delete_user_session(
-    db: AsyncSession, user_id: uuid.UUID, token_hash: str
-) -> bool:
+async def delete_user_session(db: AsyncSession, user_id: uuid.UUID, token_hash: str) -> bool:
     """Delete one of a user's sessions by its stored hash."""
     result = await db.execute(
-        delete(Session).where(
-            Session.user_id == user_id, Session.token_hash == token_hash
-        )
+        delete(Session).where(Session.user_id == user_id, Session.token_hash == token_hash)
     )
     return bool(result.rowcount)
 
@@ -135,7 +128,7 @@ async def user_for_token(db: AsyncSession, raw: str | None) -> Session | None:
         .join(User, User.id == Session.user_id)
         .where(
             Session.token_hash == hash_session_token(raw),
-            Session.expires_at > datetime.now(timezone.utc),
+            Session.expires_at > datetime.now(UTC),
             User.is_active.is_(True),
         )
     )

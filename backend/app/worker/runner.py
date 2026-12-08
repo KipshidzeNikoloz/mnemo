@@ -1,9 +1,10 @@
 """Postgres-backed job runner: claim one queued row, process it, wait for a wake-up."""
+
 from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select, update
 
@@ -48,7 +49,7 @@ async def _claim_job() -> ProcessingJob | None:
             return None
         job.status = JobStatus.running
         job.attempts = (job.attempts or 0) + 1
-        job.started_at = datetime.now(timezone.utc)
+        job.started_at = datetime.now(UTC)
         job.error_message = None
         await db.commit()
         await db.refresh(job)
@@ -79,5 +80,5 @@ async def worker_loop() -> None:
             continue
         try:
             await asyncio.wait_for(_wake.wait(), timeout=1.5)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass

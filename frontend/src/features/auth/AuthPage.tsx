@@ -1,8 +1,9 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { BookOpen, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
+import { BookOpen, Loader2, Mail, User } from "lucide-react";
 import { useLogin, useRegister } from "../../api/queries";
 import { cn, errorMessage } from "../../lib/utils";
 import { ErrorBanner } from "../../components/ui/Feedback";
+import { PasswordInput } from "../../components/ui/PasswordInput";
 
 type Mode = "login" | "register";
 
@@ -14,7 +15,6 @@ export function AuthPage() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const login = useLogin();
   const register = useRegister();
   const pending = login.isPending || register.isPending;
@@ -48,10 +48,10 @@ export function AuthPage() {
     );
   };
 
+
   const selectMode = (next: Mode) => {
     setMode(next);
     setError(null);
-    setShowPassword(false);
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -214,32 +214,16 @@ export function AuthPage() {
                 </label>
               </>
             )}
-            <div className="block">
-              <label htmlFor="auth-password" className="label">
-                Password
-              </label>
-              <span className="relative block">
-                <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-                <input
-                  id="auth-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="input pl-8 pr-10"
-                  placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-md p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 dark:hover:bg-stone-800 dark:hover:text-stone-200"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </span>
-            </div>
+            <PasswordInput
+              key={mode}
+              id="auth-password"
+              label="Password"
+              className="pl-8"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+            />
             <button type="submit" className="btn-primary w-full py-2.5" disabled={pending}>
               {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {mode === "login" ? "Sign in" : "Create account"}

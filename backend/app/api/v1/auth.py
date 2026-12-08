@@ -1,9 +1,8 @@
 """Cookie-session authentication and account profile endpoints."""
+
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -25,7 +24,6 @@ from app.security.sessions import (
     hash_session_token,
     list_user_sessions,
     prune_expired_sessions,
-    prune_expired_sessions_on_startup,
     set_session_cookie,
 )
 from app.services.auth_service import (
@@ -37,14 +35,7 @@ from app.services.auth_service import (
     update_profile,
 )
 
-
-@asynccontextmanager
-async def _auth_lifespan(_: object) -> AsyncIterator[None]:
-    await prune_expired_sessions_on_startup()
-    yield
-
-
-router = APIRouter(prefix="", tags=["auth"], lifespan=_auth_lifespan)
+router = APIRouter(prefix="", tags=["auth"])
 
 
 class RegisterIn(BaseModel):
@@ -88,20 +79,14 @@ class ProfileUpdateIn(BaseModel):
     auto_attach_location: bool | None = None
 
     @model_validator(mode="after")
-    def _validate_default_location_pair(self) -> "ProfileUpdateIn":
+    def _validate_default_location_pair(self) -> ProfileUpdateIn:
         provided = self.model_fields_set
         has_latitude = "default_latitude" in provided
         has_longitude = "default_longitude" in provided
         if has_latitude != has_longitude:
-            raise ValueError(
-                "default_latitude and default_longitude must be provided together"
-            )
-        if has_latitude and (self.default_latitude is None) != (
-            self.default_longitude is None
-        ):
-            raise ValueError(
-                "default_latitude and default_longitude must both be set or both null"
-            )
+            raise ValueError("default_latitude and default_longitude must be provided together")
+        if has_latitude and (self.default_latitude is None) != (self.default_longitude is None):
+            raise ValueError("default_latitude and default_longitude must both be set or both null")
         return self
 
 
@@ -235,9 +220,7 @@ async def revoke_my_session(
     is_current = raw is not None and hash_session_token(raw) == session_id
     deleted = await delete_user_session(db, user.id, session_id)
     if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Session not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     await db.commit()
     if is_current:
         clear_session_cookie(response)

@@ -1,15 +1,31 @@
 """Derived-data synchronisation shared by API, worker and bot."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.dateparse import extract_hashtags, parse_note_dates, slugify
-from app.db.models import Note, NoteDateRef, NoteTag, Tag, TagSource
+from app.common.dateparse import extract_hashtags, normalize_tag_name, parse_note_dates, slugify
+from app.db.models import Note, NoteDateRef, NoteTag, SpaceMember, SpaceRole, Tag, TagSource, User
+
+
+def actionable_notes(user: User):
+    """Notes the caller owns or may review/edit through a space membership."""
+    owner_spaces = select(SpaceMember.space_id).where(
+        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.owner
+    )
+    editor_spaces = select(SpaceMember.space_id).where(
+        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.editor
+    )
+    return or_(
+        and_(Note.space_id.is_(None), Note.author_id == user.id),
+        Note.space_id.in_(owner_spaces),
+        and_(Note.author_id == user.id, Note.space_id.in_(editor_spaces)),
+    )
 
 
 def _tag_scope(note: Note):
@@ -65,7 +81,7 @@ async def sync_note_derived(
                 target_time=ref.target_time,
                 label=ref.label,
                 raw_expression=ref.raw_expression,
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
         )
     await db.flush()
@@ -79,14 +95,33 @@ async def sync_note_derived(
     await db.flush()
 
 
-async def upsert_ai_tags(
-    db: AsyncSession, note: Note, tag_names: list[str]
+async def upsert_note_tags(
+    db: AsyncSession,
+    note: Note,
+    tag_names: list[str] | None,
+    *,
+    source: TagSource = TagSource.manual,
 ) -> list[uuid.UUID]:
-    """Create/link AI-suggested tags in the note's scope; return linked tag IDs."""
+    """Upsert scoped Tag rows and links, deduping by slug within one call."""
     linked: list[uuid.UUID] = []
-    for name in tag_names:
+    seen: set[str] = set()
+    for raw in tag_names or []:
+        if not isinstance(raw, str):
+            continue
+        name = normalize_tag_name(raw)
+        if not name:
+            continue
         slug = slugify(name)
-        tag = await _get_or_create_tag(db, note, name[:120], slug)
-        await _link_note_tag(db, note.id, tag.id, TagSource.ai)
+        if slug in seen:
+            continue
+        seen.add(slug)
+        tag = await _get_or_create_tag(db, note, name, slug)
+        await _link_note_tag(db, note.id, tag.id, source)
         linked.append(tag.id)
+    await db.flush()
     return linked
+
+
+async def upsert_ai_tags(db: AsyncSession, note: Note, tag_names: list[str]) -> list[uuid.UUID]:
+    """Create/link AI-suggested tags in the note's scope; return linked tag IDs."""
+    return await upsert_note_tags(db, note, tag_names, source=TagSource.ai)

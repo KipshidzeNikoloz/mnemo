@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import L from "leaflet";
@@ -8,8 +7,8 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import "leaflet.markercluster";
 import { MapPinned } from "lucide-react";
-import { queryKeys, useTags } from "../../api/queries";
-import { getMapNotes, type MapFilters } from "../../api/client";
+import { useMapNotes, useTags } from "../../api/queries";
+import type { MapFilters } from "../../api/client";
 import { useSpace } from "../../context/SpaceContext";
 import { PageLoader } from "../../components/ui/Feedback";
 import { formatEntryDate } from "../../lib/utils";
@@ -75,12 +74,7 @@ export function MapPage() {
     [selectedSpaceId, tag, dateFrom, dateTo, invalidDateRange],
   );
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.map(filters),
-    queryFn: () => getMapNotes(filters),
-    enabled: !invalidDateRange,
-    staleTime: 15_000,
-  });
+  const { data, isLoading, isError, refetch } = useMapNotes(filters, !invalidDateRange);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -142,6 +136,7 @@ export function MapPage() {
       });
 
       const popup = document.createElement("div");
+      popup.className = "text-stone-800 dark:text-stone-100";
       popup.style.minWidth = "190px";
       popup.style.maxWidth = "240px";
       popup.style.fontFamily = "inherit";
@@ -150,25 +145,26 @@ export function MapPage() {
         const thumb = document.createElement("img");
         thumb.src = note.thumb_url;
         thumb.alt = "";
-        thumb.style.cssText =
-          "width:100%;height:80px;object-fit:cover;border-radius:8px;margin-bottom:8px";
+        thumb.className = "mb-2 h-20 w-full rounded-lg object-cover";
         popup.appendChild(thumb);
       }
 
       const date = document.createElement("div");
-      date.style.cssText = "font-size:11px;color:#78716c;margin-bottom:2px";
+      date.className = "mb-0.5 text-[11px] text-stone-500 dark:text-stone-400";
       date.textContent = formatEntryDate(note.entry_date);
       popup.appendChild(date);
 
       const heading = document.createElement("strong");
-      heading.style.cssText = "font-size:13px;display:block;margin-bottom:3px";
+      heading.className =
+        "mb-1 block text-[13px] text-stone-900 dark:text-stone-50";
       heading.textContent = stripMarkdown(note.title ?? "") || "Untitled note";
       popup.appendChild(heading);
 
       const snippetText = stripMarkdown(note.snippet ?? "").slice(0, 160);
       if (snippetText) {
         const snippet = document.createElement("p");
-        snippet.style.cssText = "font-size:12px;color:#57534e;margin:0 0 8px";
+        snippet.className =
+          "m-0 mb-2 text-[12px] text-stone-600 dark:text-stone-300";
         snippet.textContent = snippetText;
         popup.appendChild(snippet);
       }

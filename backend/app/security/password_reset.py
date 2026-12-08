@@ -1,10 +1,11 @@
 """Admin-issued, single-use password reset tokens stored as SHA-256 hashes."""
+
 from __future__ import annotations
 
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select
@@ -22,9 +23,7 @@ def hash_token(raw: str) -> str:
     return hashlib.sha256(raw.strip().encode("utf-8")).hexdigest()
 
 
-async def invalidate_password_reset_tokens(
-    db: AsyncSession, user_id: uuid.UUID
-) -> None:
+async def invalidate_password_reset_tokens(db: AsyncSession, user_id: uuid.UUID) -> None:
     await db.execute(
         delete(PasswordResetToken).where(
             PasswordResetToken.user_id == user_id,
@@ -40,10 +39,8 @@ async def create_password_reset_token(
     ttl_hours: int = RESET_TOKEN_TTL_HOURS,
 ) -> tuple[str, PasswordResetToken]:
     """Issue a fresh reset token and discard any older unused tokens."""
-    now = datetime.now(timezone.utc)
-    await db.execute(
-        delete(PasswordResetToken).where(PasswordResetToken.expires_at <= now)
-    )
+    now = datetime.now(UTC)
+    await db.execute(delete(PasswordResetToken).where(PasswordResetToken.expires_at <= now))
     await invalidate_password_reset_tokens(db, user_id)
     raw = secrets.token_urlsafe(_RESET_TOKEN_BYTES)
     token = PasswordResetToken(
@@ -56,11 +53,9 @@ async def create_password_reset_token(
     return raw, token
 
 
-async def reset_password_with_token(
-    db: AsyncSession, raw_token: str, new_password: str
-) -> User:
+async def reset_password_with_token(db: AsyncSession, raw_token: str, new_password: str) -> User:
     """Consume a reset token, set the password, and revoke every session."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = await db.execute(
         select(PasswordResetToken)
         .where(

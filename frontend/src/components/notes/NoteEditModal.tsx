@@ -1,34 +1,13 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type DragEvent,
-  type KeyboardEvent,
-} from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Mic,
-  Paperclip,
-  RotateCw,
-  Save,
-  X,
-} from "lucide-react";
-import {
-  useDeleteAttachment,
-  useReprocessNote,
-  useUpdateNote,
-  useUploadAttachments,
-} from "../../api/queries";
-import type { AttachmentOut, NoteOut } from "../../api/types";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, RotateCw, Save } from "lucide-react";
+import { useReprocessNote, useUpdateNote } from "../../api/queries";
+import type { NoteOut } from "../../api/types";
 import { cn, errorMessage } from "../../lib/utils";
-import {
-  MarkdownToolbar,
-  applyMarkdownFormat,
-  type MarkdownAction,
-} from "../composer/MarkdownToolbar";
+import { MarkdownToolbar } from "../composer/MarkdownToolbar";
+import { useMarkdownShortcuts } from "../composer/useMarkdownShortcuts";
 import { ErrorBanner } from "../ui/Feedback";
 import { Modal } from "../ui/Modal";
+import { NoteAttachmentsEditor } from "./NoteAttachmentsEditor";
 import { NoteTagsPanel } from "./NoteTagsEditor";
 
 interface NoteEditModalProps {
@@ -44,19 +23,15 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
   const [transcript, setTranscript] = useState("");
   const [entryDate, setEntryDate] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [reprocessError, setReprocessError] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const updateNote = useUpdateNote();
-  const uploadAttachments = useUploadAttachments();
-  const deleteAttachment = useDeleteAttachment();
   const reprocess = useReprocessNote();
 
   const noteId = note?.id ?? null;
+  const { applyFormat, onKeyDown } = useMarkdownShortcuts(bodyRef, setBody);
 
   useEffect(() => {
     if (!open || !note) return;
@@ -66,7 +41,6 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
     setTranscript(note.transcript_text ?? "");
     setEntryDate(note.entry_date);
     setError(null);
-    setAttachmentError(null);
     setReprocessError(null);
     setSummaryOpen(false);
     setTranscriptOpen(false);
@@ -76,49 +50,6 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
   }, [open, noteId]);
 
   if (!note) return null;
-
-  const applyFormat = (action: MarkdownAction) => {
-    const element = bodyRef.current;
-    if (!element) return;
-    const result = applyMarkdownFormat(
-      element.value,
-      element.selectionStart,
-      element.selectionEnd,
-      action,
-    );
-    setBody(result.text);
-    window.requestAnimationFrame(() => {
-      const next = bodyRef.current;
-      if (!next) return;
-      next.focus();
-      next.setSelectionRange(result.selectionStart, result.selectionEnd);
-    });
-  };
-
-  const onBodyKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-    const key = event.key.toLowerCase();
-    const action = key === "b" ? "bold" : key === "i" ? "italic" : key === "k" ? "link" : null;
-    if (!action) return;
-    event.preventDefault();
-    applyFormat(action);
-  };
-
-  const uploadFiles = (incoming: File[]) => {
-    if (!incoming.length) return;
-    setAttachmentError(null);
-    uploadAttachments.mutate(
-      { noteId: note.id, files: incoming },
-      { onError: (err) => setAttachmentError(errorMessage(err)) },
-    );
-  };
-
-  const removeAttachment = (attachment: AttachmentOut) => {
-    setAttachmentError(null);
-    deleteAttachment.mutate(attachment.id, {
-      onError: (err) => setAttachmentError(errorMessage(err)),
-    });
-  };
 
   const rerun = (tasks: string[]) => {
     setReprocessError(null);
@@ -219,7 +150,7 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
             />
           </div>
           <div>
-            <label className="label">Location</label>
+            <p className="label">Location</p>
             <p className="flex min-h-11 items-center text-sm text-stone-500 dark:text-stone-400">
               {note.location_name ??
                 (note.latitude !== null && note.longitude !== null
@@ -239,7 +170,7 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
               ref={bodyRef}
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              onKeyDown={onBodyKeyDown}
+              onKeyDown={onKeyDown}
               rows={9}
               className="w-full resize-y border-0 bg-transparent px-3 py-2 font-sans text-[15px] leading-relaxed text-stone-800 placeholder-stone-500 outline-none focus:ring-0 dark:text-stone-200 dark:placeholder-stone-400"
             />
@@ -251,88 +182,7 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
 
         <div>
           <p className="label mb-1.5">Attachments</p>
-          {note.attachments.length ? (
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {note.attachments.map((attachment) => (
-                <div
-                  key={attachment.id}
-                  className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1.5 dark:border-stone-700 dark:bg-stone-900"
-                >
-                  {attachment.kind === "image" && attachment.thumb_url ? (
-                    <img
-                      src={attachment.thumb_url}
-                      alt=""
-                      className="h-8 w-8 rounded-lg object-cover"
-                    />
-                  ) : attachment.kind === "audio" ? (
-                    <Mic className="h-4 w-4 shrink-0 text-stone-400" />
-                  ) : (
-                    <Paperclip className="h-4 w-4 shrink-0 text-stone-400" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="min-w-0 max-w-[10rem] truncate text-xs font-medium text-stone-700 sm:max-w-[12rem] dark:text-stone-200">
-                      {attachment.original_filename}
-                    </p>
-                    <p className="text-[10px] text-stone-400">
-                      {attachment.kind} · {formatBytes(attachment.size_bytes)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeAttachment(attachment)}
-                    disabled={deleteAttachment.isPending}
-                    className="shrink-0 rounded-full p-1 text-stone-400 hover:bg-stone-100 hover:text-red-600 disabled:opacity-40 dark:hover:bg-stone-800"
-                    aria-label={`Remove ${attachment.original_filename}`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <div
-            onDragOver={(event: DragEvent<HTMLDivElement>) => {
-              event.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(event: DragEvent<HTMLDivElement>) => {
-              event.preventDefault();
-              setDragOver(false);
-              uploadFiles(Array.from(event.dataTransfer.files));
-            }}
-            className={cn(
-              "flex flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-3 py-2 text-[11px] transition",
-              dragOver
-                ? "border-teal-400 bg-teal-50/50 text-teal-700 dark:bg-teal-900/20 dark:text-teal-300"
-                : "border-stone-200 text-stone-400 dark:border-stone-700",
-            )}
-          >
-            <span>{dragOver ? "Drop to upload" : "Drop media here, or"}</span>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadAttachments.isPending}
-              className="btn-ghost rounded-full px-2 py-1 text-[11px] font-medium text-teal-700 disabled:opacity-40 dark:text-teal-300"
-            >
-              <Paperclip className="h-3.5 w-3.5" />
-              {uploadAttachments.isPending ? "Uploading…" : "Attach media"}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.md"
-              className="hidden"
-              onChange={(event) => {
-                uploadFiles(Array.from(event.target.files ?? []));
-                event.target.value = "";
-              }}
-            />
-          </div>
-          {attachmentError ? (
-            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">{attachmentError}</p>
-          ) : null}
+          <NoteAttachmentsEditor noteId={note.id} attachments={note.attachments} />
         </div>
 
         <div className="rounded-xl border border-stone-200 dark:border-stone-800">
@@ -509,10 +359,3 @@ export function NoteEditModal({ note, open, onClose }: NoteEditModalProps) {
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** index;
-  return `${value >= 10 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
-}

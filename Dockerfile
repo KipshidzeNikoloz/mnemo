@@ -19,20 +19,22 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 COPY --from=ffmpeg /ffprobe /usr/local/bin/ffprobe
-RUN chmod +x /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
-
-COPY --from=uv /uv /uvx /bin/
 
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=from=uv,source=/uv,target=/bin/uv \
     uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=from=uv,source=/uv,target=/bin/uv \
+    uv sync --frozen --no-dev
 
 # Runtime code only: tests and local tooling never enter the image.
 COPY backend/app ./app
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini ./
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=from=uv,source=/uv,target=/bin/uv \
     uv sync --frozen --no-dev
 
 COPY --from=frontend /frontend/dist /app/frontend/dist
@@ -41,7 +43,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /data/media \
-    && chown -R 10001:10001 /app /data/media
+    && chown -R 10001:10001 /data/media
 
 USER 10001:10001
 

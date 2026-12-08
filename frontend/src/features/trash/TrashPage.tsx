@@ -1,19 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import {
   usePermanentDeleteNote,
   useRestoreNote,
   useTrash,
 } from "../../api/queries";
 import type { NoteOut } from "../../api/types";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { EmptyState, PageLoader } from "../../components/ui/Feedback";
 import { useSpace } from "../../context/SpaceContext";
+import { useTransientNotice } from "../../hooks/useTransientNotice";
 import { cn, errorMessage, formatEntryDate, relativeTime } from "../../lib/utils";
 
 const PER_PAGE = 20;
@@ -26,7 +23,8 @@ export function TrashPage() {
   const { selectedSpaceId, selectedSpace, spaces } = useSpace();
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice, clearNotice } = useTransientNotice(4000);
+  const [pendingDelete, setPendingDelete] = useState<NoteOut | null>(null);
 
   const params = useMemo(
     () => ({
@@ -53,40 +51,32 @@ export function TrashPage() {
   useEffect(() => {
     setPage(1);
     setActionError(null);
-    setNotice(null);
-  }, [selectedSpaceId]);
+    clearNotice();
+  }, [selectedSpaceId, clearNotice]);
 
   useEffect(() => {
     if (trash.data && page > totalPages) setPage(totalPages);
   }, [trash.data, page, totalPages]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   const restore = (note: NoteOut) => {
     setActionError(null);
-    setNotice(null);
+    clearNotice();
     restoreNote.mutate(note.id, {
-      onSuccess: () => setNotice(`Restored “${noteTitle(note)}”.`),
+      onSuccess: () => showNotice(`Restored “${noteTitle(note)}”.`),
       onError: (err) => setActionError(errorMessage(err)),
     });
   };
 
-  const removeForever = (note: NoteOut) => {
-    if (
-      !window.confirm(
-        `Permanently delete “${noteTitle(note)}”? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
+  const removeForever = () => {
+    const note = pendingDelete;
+    if (!note) return;
     setActionError(null);
-    setNotice(null);
+    clearNotice();
     permanentDelete.mutate(note.id, {
-      onSuccess: () => setNotice(`Deleted “${noteTitle(note)}” permanently.`),
+      onSuccess: () => {
+        showNotice(`Deleted “${noteTitle(note)}” permanently.`);
+        setPendingDelete(null);
+      },
       onError: (err) => setActionError(errorMessage(err)),
     });
   };
@@ -241,7 +231,7 @@ export function TrashPage() {
                     <button
                       type="button"
                       className="btn-secondary rounded-full px-2.5 py-1 text-xs text-red-600 dark:text-red-400"
-                      onClick={() => removeForever(note)}
+                      onClick={() => setPendingDelete(note)}
                       disabled={busy}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -283,6 +273,21 @@ export function TrashPage() {
           </span>
         </div>
       ) : null}
+
+      <ConfirmModal
+        open={pendingDelete !== null}
+        title="Delete forever"
+        destructive
+        busy={permanentDelete.isPending}
+        confirmLabel="Delete forever"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={removeForever}
+      >
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Permanently delete “{pendingDelete ? noteTitle(pendingDelete) : ""}”? This cannot be
+          undone.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

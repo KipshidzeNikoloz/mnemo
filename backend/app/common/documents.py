@@ -1,4 +1,5 @@
 """Plain-text extraction for documents attached to notes."""
+
 from __future__ import annotations
 
 import zipfile

@@ -1,10 +1,11 @@
 """Explicit, testable `/date` grammar and hashtag/slug helpers."""
+
 from __future__ import annotations
 
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import dateparser
@@ -13,9 +14,7 @@ import dateparser
 # link so each token on one line is parsed (and rendered) independently.
 NOTE_LINK = r"\[\[note:"
 MARKDOWN_LINK = r"\[[^\]\n]*\]\([^)\n]+\)"
-DATE_DIRECTIVE_RE = re.compile(
-    rf"/date[ \t]+((?:(?!{NOTE_LINK})(?!{MARKDOWN_LINK})[^\r\n])+)"
-)
+DATE_DIRECTIVE_RE = re.compile(rf"/date[ \t]+((?:(?!{NOTE_LINK})(?!{MARKDOWN_LINK})[^\r\n])+)")
 TRAILING_PUNCTUATION = ",.;:!?"
 _PUNCT_SUFFIX = r"[,.;:!?]*"
 ISO_RE = re.compile(
@@ -34,9 +33,20 @@ QUOTED_RE = re.compile(r'^"([^"]+)"(?:[ \t]+(.*))?$')
 HASHTAG_RE = re.compile(r"(?<![\w])#([\w][\w-]{0,59})", re.UNICODE)
 
 WEEKDAYS = {
-    "monday": 0, "mon": 0, "tuesday": 1, "tue": 1, "wednesday": 2, "wed": 2,
-    "thursday": 3, "thu": 3, "friday": 4, "fri": 4, "saturday": 5, "sat": 5,
-    "sunday": 6, "sun": 6,
+    "monday": 0,
+    "mon": 0,
+    "tuesday": 1,
+    "tue": 1,
+    "wednesday": 2,
+    "wed": 2,
+    "thursday": 3,
+    "thu": 3,
+    "friday": 4,
+    "fri": 4,
+    "saturday": 5,
+    "sat": 5,
+    "sunday": 6,
+    "sun": 6,
 }
 
 
@@ -63,7 +73,9 @@ def _clean_label(value: str | None) -> str | None:
     return label.strip() or None
 
 
-def _parse_line(expression: str, local_anchor: datetime, timezone_name: str) -> ParsedDateRef | None:
+def _parse_line(
+    expression: str, local_anchor: datetime, timezone_name: str
+) -> ParsedDateRef | None:
     iso = ISO_RE.match(expression)
     if iso:
         try:
@@ -119,9 +131,7 @@ def _parse_line(expression: str, local_anchor: datetime, timezone_name: str) -> 
         if parsed is None:
             return None
         parsed_time = parsed.time() if (parsed.hour or parsed.minute) else None
-        return ParsedDateRef(
-            parsed.date(), parsed_time, _clean_label(quoted.group(2)), expression
-        )
+        return ParsedDateRef(parsed.date(), parsed_time, _clean_label(quoted.group(2)), expression)
     return None
 
 
@@ -131,9 +141,9 @@ def parse_note_dates(
     timezone_name: str = "UTC",
 ) -> list[ParsedDateRef]:
     """Parse every supported `/date` line, anchored to note creation in the user's timezone."""
-    anchor = anchor or datetime.now(timezone.utc)
+    anchor = anchor or datetime.now(UTC)
     if anchor.tzinfo is None:
-        anchor = anchor.replace(tzinfo=timezone.utc)
+        anchor = anchor.replace(tzinfo=UTC)
     local_anchor = anchor.astimezone(_tz(timezone_name))
     refs: list[ParsedDateRef] = []
     for match in DATE_DIRECTIVE_RE.finditer(body or ""):

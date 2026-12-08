@@ -88,7 +88,6 @@ export function Modal({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && dismissible) onClose();
       }}
-      style={{ zIndex: 1300 }}
     >
       <div
         ref={panelRef}

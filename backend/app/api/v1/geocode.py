@@ -1,4 +1,5 @@
 """Authenticated Nominatim place lookup used by the map picker."""
+
 from __future__ import annotations
 
 import httpx

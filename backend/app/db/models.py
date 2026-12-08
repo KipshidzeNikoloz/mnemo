@@ -1,4 +1,5 @@
-"""The eleven tables of the journal. All tenant-scoped rows carry author/space scope."""
+"""Journal tables. All tenant-scoped rows carry author/space scope."""
+
 from __future__ import annotations
 
 import uuid
@@ -20,7 +21,6 @@ from sqlalchemy import (
     String,
     Text,
     Time,
-    UniqueConstraint,
     desc,
     func,
     text,
@@ -127,13 +127,11 @@ class User(Base):
     telegram_pair_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     telegram_pair_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     telegram_bot_token_encrypted: Mapped[str | None] = mapped_column(Text)
-    telegram_bot_token_hash: Mapped[str | None] = mapped_column(
-        String(64), unique=True, index=True
-    )
+    telegram_bot_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     telegram_bot_username: Mapped[str | None] = mapped_column(String(160))
     created_at: Mapped[datetime] = _now()
 
-    memberships: Mapped[list["SpaceMember"]] = relationship(
+    memberships: Mapped[list[SpaceMember]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -158,7 +156,7 @@ class Space(Base):
     created_by: Mapped[uuid.UUID] = _fk("users.id")
     created_at: Mapped[datetime] = _now()
 
-    members: Mapped[list["SpaceMember"]] = relationship(
+    members: Mapped[list[SpaceMember]] = relationship(
         back_populates="space", cascade="all, delete-orphan"
     )
 
@@ -217,19 +215,17 @@ class Note(Base):
     pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    date_refs: Mapped[list["NoteDateRef"]] = relationship(
+    date_refs: Mapped[list[NoteDateRef]] = relationship(
         back_populates="note", cascade="all, delete-orphan"
     )
-    tags: Mapped[list["NoteTag"]] = relationship(
+    tags: Mapped[list[NoteTag]] = relationship(back_populates="note", cascade="all, delete-orphan")
+    comments: Mapped[list[Comment]] = relationship(
         back_populates="note", cascade="all, delete-orphan"
     )
-    comments: Mapped[list["Comment"]] = relationship(
+    attachments: Mapped[list[Attachment]] = relationship(
         back_populates="note", cascade="all, delete-orphan"
     )
-    attachments: Mapped[list["Attachment"]] = relationship(
-        back_populates="note", cascade="all, delete-orphan"
-    )
-    jobs: Mapped[list["ProcessingJob"]] = relationship(
+    jobs: Mapped[list[ProcessingJob]] = relationship(
         back_populates="note", cascade="all, delete-orphan"
     )
 
@@ -239,7 +235,9 @@ class Note(Base):
         Index("ix_notes_pinned", "author_id", "space_id", "pinned_at"),
         Index("ix_notes_author_space_deleted", "author_id", "space_id", "deleted_at"),
         Index("ix_notes_search_vector", "search_vector", postgresql_using="gin"),
-        Index("ix_notes_geo", "latitude", "longitude", postgresql_where=text("latitude IS NOT NULL")),
+        Index(
+            "ix_notes_geo", "latitude", "longitude", postgresql_where=text("latitude IS NOT NULL")
+        ),
         Index("ix_notes_telegram_message", "telegram_chat_id", "telegram_msg_id"),
     )
 
@@ -269,7 +267,7 @@ class Tag(Base):
     slug: Mapped[str] = mapped_column(String(120), nullable=False)
     color: Mapped[str | None] = mapped_column(String(32))
 
-    note_tags: Mapped[list["NoteTag"]] = relationship(
+    note_tags: Mapped[list[NoteTag]] = relationship(
         back_populates="tag", cascade="all, delete-orphan"
     )
 

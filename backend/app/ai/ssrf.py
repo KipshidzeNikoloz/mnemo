@@ -7,12 +7,14 @@ names, IP addresses or CIDR blocks).  This keeps intentional self-hosted
 providers (ollama, whisper.cpp, ...) usable while blocking metadata services,
 loopback and the surrounding private network by default.
 """
+
 from __future__ import annotations
 
 import ipaddress
-import os
 import socket
 from urllib.parse import urlsplit
+
+from app.config import get_settings
 
 ALLOWED_HOSTS_ENV = "AI_ALLOWED_HOSTS"
 
@@ -29,12 +31,8 @@ _METADATA_HOSTS = {
 
 
 def _allowed_entries() -> list[str]:
-    raw = os.getenv(ALLOWED_HOSTS_ENV, "")
-    return [
-        entry.strip().lower().rstrip(".")
-        for entry in raw.split(",")
-        if entry.strip()
-    ]
+    raw = get_settings().ai_allowed_hosts
+    return [entry.strip().lower().rstrip(".") for entry in raw.split(",") if entry.strip()]
 
 
 def _host_allowed(host: str, entries: list[str]) -> bool:

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Music, Play } from "lucide-react";
+import { FileText, Music, ZoomIn } from "lucide-react";
 import type { AttachmentKind, AttachmentOut } from "../../api/types";
 import { formatDuration, humanFileSize } from "../../lib/utils";
 import { Lightbox } from "../ui/Lightbox";
@@ -169,7 +169,7 @@ export function NoteAttachments({
                 className="h-40 w-full object-cover transition duration-200 group-hover:scale-[1.02] sm:h-44"
               />
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-stone-950/0 text-white opacity-0 transition group-hover:bg-stone-950/20 group-hover:opacity-100">
-                <Play className="h-6 w-6 drop-shadow" />
+                <ZoomIn className="h-6 w-6 drop-shadow" />
               </span>
             </button>
           ))}

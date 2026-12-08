@@ -1,4 +1,5 @@
 """Prompt construction for note enrichment."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -43,7 +44,7 @@ def build_enrichment_prompt(
     if "title" in tasks or "summary" in tasks:
         rule_lines.append(
             "Write every title and summary in English, even when the journal entry "
-            "is written in Georgian or another language. Preserve proper names "
+            "is written in another language. Preserve proper names "
             "(people, places, brands) unchanged."
         )
     if "tags" in tasks:
@@ -60,14 +61,10 @@ def build_enrichment_prompt(
             "contain reference tokens such as [[note:<uuid>|label]] marking linked "
             "notes; treat them as references to that note."
         )
-    rules_block = (
-        "\nRules:\n" + "\n".join(f"- {line}" for line in rule_lines)
-        if rule_lines
-        else ""
-    )
+    rules_block = "\nRules:\n" + "\n".join(f"- {line}" for line in rule_lines) if rule_lines else ""
 
     system = (
-        "You are a precise assistant that enriches personal journal entries. "
+        "You are a precise assistant that enriches journal entries. "
         "Respond with a single strict JSON object and nothing else. "
         "Do not use markdown fences or commentary. Include exactly the requested keys.\n"
         f"Requested keys:\n{keys_block}"

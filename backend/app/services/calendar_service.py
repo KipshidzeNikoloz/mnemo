@@ -1,4 +1,5 @@
 """Calendar month/day aggregation over accessible notes and date references."""
+
 from __future__ import annotations
 
 import calendar as pycalendar
@@ -81,9 +82,7 @@ async def calendar_day(
     scope = accessible_filter(user, space_id)
 
     entry_rows = await db.execute(
-        select(Note)
-        .where(scope, Note.entry_date == day)
-        .order_by(Note.created_at.desc())
+        select(Note).where(scope, Note.entry_date == day).order_by(Note.created_at.desc())
     )
     entries = list(entry_rows.scalars().all())
 
@@ -98,6 +97,6 @@ async def calendar_day(
     references = [note for note in ref_rows.scalars().all() if note.id not in entry_ids]
 
     return (
-        await serialize_notes(db, entries, user),
-        await serialize_notes(db, references, user),
+        await serialize_notes(db, entries),
+        await serialize_notes(db, references),
     )

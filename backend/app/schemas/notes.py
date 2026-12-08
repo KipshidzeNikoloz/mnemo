@@ -1,10 +1,13 @@
 """Pydantic v2 schemas for notes and their nested DTOs."""
+
 from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, time
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.attachments import AttachmentOut
 
 
 class AuthorOut(BaseModel):
@@ -20,18 +23,6 @@ class TagRefOut(BaseModel):
     name: str
     slug: str
     color: str | None = None
-
-
-class AttachmentOut(BaseModel):
-    id: uuid.UUID
-    kind: str
-    mime_type: str
-    original_filename: str
-    size_bytes: int
-    duration_seconds: float | None = None
-    transcript: str | None = None
-    url: str
-    thumb_url: str | None = None
 
 
 class DateRefOut(BaseModel):
@@ -108,7 +99,3 @@ class NoteTagIn(BaseModel):
     tag_id: uuid.UUID | None = None
     name: str | None = None
     color: str | None = None
-
-
-class OkOut(BaseModel):
-    ok: bool = True

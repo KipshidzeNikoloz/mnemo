@@ -1,4 +1,5 @@
 """FastAPI dependencies: cookie authentication, space RBAC and note-level isolation."""
+
 from __future__ import annotations
 
 import uuid
@@ -21,9 +22,7 @@ def _unauthorized() -> HTTPException:
     )
 
 
-async def get_current_user(
-    request: Request, db: AsyncSession = Depends(get_db)
-) -> User:
+async def get_current_user(request: Request, db: AsyncSession = Depends(get_db)) -> User:
     session = await user_for_token(db, request.cookies.get(COOKIE_NAME))
     if session is None:
         raise _unauthorized()
@@ -32,16 +31,6 @@ async def get_current_user(
     if user is None:
         raise _unauthorized()
     return user
-
-
-async def get_current_user_optional(
-    request: Request, db: AsyncSession = Depends(get_db)
-) -> User | None:
-    session = await user_for_token(db, request.cookies.get(COOKIE_NAME))
-    if session is None:
-        return None
-    result = await db.execute(select(User).where(User.id == session.user_id))
-    return result.scalar_one_or_none()
 
 
 async def get_space_member(
@@ -53,9 +42,7 @@ async def get_space_member(
     if space_id is None:
         return None
     result = await db.execute(
-        select(SpaceMember).where(
-            SpaceMember.space_id == space_id, SpaceMember.user_id == user.id
-        )
+        select(SpaceMember).where(SpaceMember.space_id == space_id, SpaceMember.user_id == user.id)
     )
     member = result.scalar_one_or_none()
     if member is None:
@@ -93,6 +80,7 @@ async def get_note_access(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient space role")
     if note.author_id != user.id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Only the space owner may modify this note"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the space owner may modify this note",
         )
     return note

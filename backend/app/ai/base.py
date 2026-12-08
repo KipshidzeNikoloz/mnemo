@@ -1,4 +1,5 @@
 """Pure-httpx provider implementations used by the AI worker and settings UI."""
+
 from __future__ import annotations
 
 import time
@@ -260,7 +261,9 @@ class AnthropicText(BaseTextProvider):
             elif role in {"user", "assistant"}:
                 conversation.append({"role": role, "content": str(content)})
         if not conversation:
-            conversation = [{"role": "user", "content": "\n".join(system_parts) or "Enrich this note."}]
+            conversation = [
+                {"role": "user", "content": "\n".join(system_parts) or "Enrich this note."}
+            ]
         payload: dict[str, Any] = {
             "model": self.model,
             "max_tokens": 1024,

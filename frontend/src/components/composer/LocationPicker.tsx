@@ -141,57 +141,52 @@ export function LocationPicker({ value, onChange, disabled }: LocationPickerProp
 
   return (
     <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={toggleOpen}
-        disabled={disabled}
-        className={cn(
-          "inline-flex min-w-0 max-w-[11.5rem] min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9",
-          label
-            ? "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
-            : "border-stone-200 bg-white text-stone-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-teal-700 dark:hover:bg-teal-900/20 dark:hover:text-teal-300",
-        )}
-        title={
-          label
-            ? value.location_source === "account_default"
-              ? `Location: ${label} (account default)`
-              : `Location: ${label}`
-            : "Add a location"
-        }
-        aria-label={label ? `Location: ${label}` : "Add a location"}
-        aria-expanded={open}
-      >
-        <MapPin className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 truncate">{label ?? "Location"}</span>
-        {value.location_source === "account_default" ? (
-          <span
-            className="ml-0.5 shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-            title="Using your account default location"
-          >
-            Default
-          </span>
-        ) : null}
+      <div className="relative inline-flex min-w-0 max-w-[11.5rem]">
+        <button
+          type="button"
+          onClick={toggleOpen}
+          disabled={disabled}
+          className={cn(
+            "inline-flex w-full min-w-0 min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9",
+            value.latitude !== null && value.longitude !== null && "pr-8",
+            label
+              ? "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
+              : "border-stone-200 bg-white text-stone-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-teal-700 dark:hover:bg-teal-900/20 dark:hover:text-teal-300",
+          )}
+          title={
+            label
+              ? value.location_source === "account_default"
+                ? `Location: ${label} (account default)`
+                : `Location: ${label}`
+              : "Add a location"
+          }
+          aria-label={label ? `Location: ${label}` : "Add a location"}
+          aria-expanded={open}
+        >
+          <MapPin className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 truncate">{label ?? "Location"}</span>
+          {value.location_source === "account_default" ? (
+            <span
+              className="ml-0.5 shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+              title="Using your account default location"
+            >
+              Default
+            </span>
+          ) : null}
+        </button>
         {value.latitude !== null && value.longitude !== null ? (
-          <span
-            role="button"
-            tabIndex={0}
-            className="ml-0.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-0.5 hover:bg-black/10 sm:min-h-6 sm:min-w-6"
+          <button
+            type="button"
+            onClick={() => onChange(EMPTY_LOCATION)}
+            disabled={disabled}
+            className="absolute right-0.5 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full p-0.5 hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-6 sm:min-w-6"
             aria-label="Clear location"
-            onClick={(event) => {
-              event.stopPropagation();
-              onChange(EMPTY_LOCATION);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onChange(EMPTY_LOCATION);
-              }
-            }}
+            title="Clear location"
           >
             <X className="h-3 w-3 shrink-0" />
-          </span>
+          </button>
         ) : null}
-      </button>
+      </div>
 
       {open ? (
         <div

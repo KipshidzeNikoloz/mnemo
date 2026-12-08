@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   Archive,
   BookOpen,
   CheckSquare,
-  ChevronLeft,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Download,
   NotebookPen,
   Pin,
-  PinOff,
-  RotateCcw,
-  RotateCw,
   SlidersHorizontal,
-  Trash2,
   X,
 } from "lucide-react";
 import { exportUrl } from "../../api/client";
@@ -29,33 +25,39 @@ import {
 } from "../../api/queries";
 import type { DeleteNoteResult, NoteListParams, NoteOut } from "../../api/types";
 import { Composer } from "../../components/composer/Composer";
-import { EmptyState, PageLoader } from "../../components/ui/Feedback";
 import { NoteCard } from "../../components/notes/NoteCard";
-import { ActiveFilterBar, FILTER_KEYS } from "../../components/layout/SidebarFilters";
+import { ActiveFilterBar } from "../../components/layout/SidebarFilters";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
+import { EmptyState, PageLoader } from "../../components/ui/Feedback";
+import { UndoToast } from "../../components/ui/UndoToast";
 import { useSpace } from "../../context/SpaceContext";
+import { useFeedFilters } from "../../hooks/useFeedFilters";
 import { cn, errorMessage, formatEntryDate, relativeTime } from "../../lib/utils";
-
-type BulkAction = "pin" | "unpin" | "reprocess" | "delete";
+import { BulkActionBar, type BulkAction } from "./BulkActionBar";
 
 const GHOST_UTILITY =
   "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100";
 
 export function FeedPage() {
   const { selectedSpaceId, selectedSpace } = useSpace();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    query,
+    tags,
+    dateFrom,
+    dateTo,
+    voice,
+    media,
+    needsReview,
+    pinnedOnly,
+    hasLocation: hasLocationFilter,
+    focus,
+    composeDate,
+    hasFilters,
+    dateRangeInvalid,
+    setParam,
+    clearFilters,
+  } = useFeedFilters();
   const { data: tagOptions = [] } = useTags(selectedSpaceId);
-
-  const query = searchParams.get("q") ?? "";
-  const tags = searchParams.get("tags") ?? "";
-  const dateFrom = searchParams.get("date_from") ?? "";
-  const dateTo = searchParams.get("date_to") ?? "";
-  const voice = searchParams.get("voice") === "1";
-  const media = searchParams.get("media") === "1";
-  const needsReview = searchParams.get("review") === "1";
-  const pinnedOnly = searchParams.get("pinned") === "1";
-  const hasLocationFilter = searchParams.get("has_location") === "1";
-  const focus = searchParams.get("focus");
-  const composeDate = searchParams.get("compose_date");
 
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
@@ -65,6 +67,7 @@ export function FeedPage() {
   const [bulkRunning, setBulkRunning] = useState(false);
   const [bulkSummary, setBulkSummary] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [undoDelete, setUndoDelete] = useState<{
     ids: string[];
     deletedAt: string | null;
@@ -74,45 +77,6 @@ export function FeedPage() {
   useEffect(() => {
     if (composeDate) setComposerExpanded(true);
   }, [composeDate]);
-
-  const setParam = useCallback(
-    (key: string, value: string | null) => {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          if (value === null || value === "") next.delete(key);
-          else next.set(key, value);
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setSearchParams],
-  );
-
-  const hasFilters = Boolean(
-    query ||
-      tags ||
-      dateFrom ||
-      dateTo ||
-      voice ||
-      media ||
-      needsReview ||
-      pinnedOnly ||
-      hasLocationFilter,
-  );
-  const dateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
-
-  const clearFilters = useCallback(() => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        FILTER_KEYS.forEach((key) => next.delete(key));
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
 
   useEffect(() => {
     setPage(1);
@@ -193,8 +157,7 @@ export function FeedPage() {
   const zeroResults =
     Boolean(feed.data) && !notes.length && !pinned.length && !total;
   const pinnedCount = page === 1 ? pinned.length : 0;
-  const displayedTotal =
-    total !== null ? total + pinnedCount : null;
+  const displayedTotal = total !== null ? total + pinnedCount : null;
 
   useEffect(() => {
     if (feed.data && page > totalPages) setPage(totalPages);
@@ -273,17 +236,9 @@ export function FeedPage() {
     }
   };
 
-  const runBulk = async (action: BulkAction) => {
+  const performBulk = async (action: BulkAction) => {
     const ids = [...selectedIds];
     if (!ids.length) return;
-    if (
-      action === "delete" &&
-      !window.confirm(
-        `Move ${ids.length} note${ids.length === 1 ? "" : "s"} to Trash? You can restore them from Trash.`,
-      )
-    ) {
-      return;
-    }
     setBulkRunning(true);
     setBulkSummary(null);
     setBulkError(null);
@@ -325,6 +280,14 @@ export function FeedPage() {
     }
     setBulkRunning(false);
     setSelectedIds(new Set());
+  };
+
+  const runBulk = (action: BulkAction) => {
+    if (action === "delete") {
+      setConfirmBulkDelete(true);
+      return;
+    }
+    void performBulk(action);
   };
 
   const selectToggle = () => {
@@ -400,7 +363,7 @@ export function FeedPage() {
 
       {hasFilters ? <ActiveFilterBar /> : null}
 
-      {undoError ? (
+      {undoError && !undoDelete ? (
         <p
           role="alert"
           className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
@@ -415,15 +378,11 @@ export function FeedPage() {
             type="button"
             onClick={() => setComposerExpanded((value) => !value)}
             aria-expanded={composerExpanded}
-            className="btn-secondary min-h-11 min-w-11 gap-1.5 rounded-full px-3 text-xs sm:min-h-0 sm:min-w-0"
           >
             <NotebookPen className="h-3.5 w-3.5" />
             {composerExpanded ? "Hide composer" : "Write a new note"}
             <ChevronDown
-              className={cn(
-                "h-3.5 w-3.5 transition",
-                composerExpanded && "rotate-180",
-              )}
+              className={cn("h-3.5 w-3.5 transition", composerExpanded && "rotate-180")}
             />
           </button>
           {composerExpanded ? <div className="mt-3">{composer}</div> : null}
@@ -453,9 +412,7 @@ export function FeedPage() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Check your date range</p>
-            <p className="mt-0.5">
-              The “From” date must be on or before the “To” date.
-            </p>
+            <p className="mt-0.5">The “From” date must be on or before the “To” date.</p>
           </div>
           <button
             type="button"
@@ -526,12 +483,14 @@ export function FeedPage() {
 
       {!dateRangeInvalid && !zeroResults && selectMode ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white/80 px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-900/80">
-          <button type="button" className="font-medium text-teal-700 hover:underline dark:text-teal-300" onClick={toggleSelectAllVisible}>
+          <button
+            type="button"
+            className="font-medium text-teal-700 hover:underline dark:text-teal-300"
+            onClick={toggleSelectAllVisible}
+          >
             {allVisibleSelected ? "Clear visible" : "Select all visible"}
           </button>
-          <span className="text-stone-400 dark:text-stone-500">
-            {selectedIds.size} selected
-          </span>
+          <span className="text-stone-400 dark:text-stone-500">{selectedIds.size} selected</span>
         </div>
       ) : null}
 
@@ -609,101 +568,62 @@ export function FeedPage() {
       ) : null}
 
       {!dateRangeInvalid && !zeroResults && selectMode && selectedIds.size > 0 ? (
-        <div className="sticky bottom-4 z-20 rounded-2xl border border-stone-200 bg-white/95 p-2 shadow-lg backdrop-blur dark:border-stone-700 dark:bg-stone-900/95">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-1 text-xs font-semibold text-stone-700 dark:text-stone-200">
-              {selectedIds.size} selected
-            </span>
-            <button
-              type="button"
-              className="btn-secondary rounded-full px-2.5 py-1 text-xs"
-              onClick={() => void runBulk("pin")}
-              disabled={bulkRunning}
-            >
-              <Pin className="h-3.5 w-3.5" /> Pin
-            </button>
-            <button
-              type="button"
-              className="btn-secondary rounded-full px-2.5 py-1 text-xs"
-              onClick={() => void runBulk("unpin")}
-              disabled={bulkRunning}
-            >
-              <PinOff className="h-3.5 w-3.5" /> Unpin
-            </button>
-            <button
-              type="button"
-              className="btn-secondary rounded-full px-2.5 py-1 text-xs"
-              onClick={() => void runBulk("reprocess")}
-              disabled={bulkRunning}
-            >
-              <RotateCw className={cn("h-3.5 w-3.5", bulkRunning && "animate-spin")} /> Re-run AI
-            </button>
-            <button
-              type="button"
-              className="btn-secondary rounded-full px-2.5 py-1 text-xs text-red-600 dark:text-red-400"
-              onClick={() => void runBulk("delete")}
-              disabled={bulkRunning}
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Move to Trash
-            </button>
-            <button
-              type="button"
-              className="ml-auto rounded-full px-2 py-1 text-xs text-stone-400 hover:text-stone-600"
-              onClick={() => setSelectedIds(new Set())}
-              disabled={bulkRunning}
-            >
-              Clear
-            </button>
-          </div>
+        <BulkActionBar
+          count={selectedIds.size}
+          busy={bulkRunning}
+          onAction={runBulk}
+          onClear={() => setSelectedIds(new Set())}
+        />
+      ) : null}
+
+      {bulkSummary || bulkError ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "fixed left-1/2 z-[1250] flex w-[calc(100%_-_1.5rem)] max-w-md -translate-x-1/2 flex-col gap-0.5 rounded-2xl border border-stone-200 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-stone-700 dark:bg-stone-900/95",
+            undoDelete ? "bottom-36 sm:bottom-24" : "bottom-20 sm:bottom-6",
+          )}
+        >
           {bulkSummary ? (
-            <p className="mt-1 px-1 text-[11px] font-medium text-teal-700 dark:text-teal-300">
+            <p className="px-1 text-xs font-medium text-teal-700 dark:text-teal-300">
               {bulkSummary}
             </p>
           ) : null}
           {bulkError ? (
-            <p className="mt-1 px-1 text-[11px] text-red-600 dark:text-red-300">{bulkError}</p>
+            <p className="px-1 text-[11px] text-red-600 dark:text-red-300">{bulkError}</p>
           ) : null}
         </div>
       ) : null}
 
       {undoDelete ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%_-_1.5rem)] max-w-md -translate-x-1/2 items-center gap-2 rounded-2xl border border-stone-200 bg-white/95 p-2.5 shadow-lg backdrop-blur dark:border-stone-700 dark:bg-stone-900/95 sm:bottom-6"
-        >
-          <Trash2 className="h-4 w-4 shrink-0 text-stone-400" />
-          <p className="min-w-0 flex-1 text-xs font-medium text-stone-700 dark:text-stone-200">
-            {undoDelete.ids.length} note{undoDelete.ids.length === 1 ? "" : "s"} moved
-            to Trash
-            {undoDelete.deletedAt ? (
-              <span className="font-normal text-stone-400">
-                {" "}
-                · {relativeTime(undoDelete.deletedAt)}
-              </span>
-            ) : null}
-          </p>
-          <button
-            type="button"
-            onClick={() => void undoTrash()}
-            disabled={restoreNote.isPending}
-            className="btn-secondary shrink-0 rounded-full px-2.5 py-1 text-xs text-teal-700 disabled:opacity-60 dark:text-teal-300"
-          >
-            <RotateCcw
-              className={cn("h-3.5 w-3.5", restoreNote.isPending && "animate-spin")}
-            />
-            Undo
-          </button>
-          <button
-            type="button"
-            onClick={() => setUndoDelete(null)}
-            className="shrink-0 rounded-full p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-600 dark:hover:bg-stone-800 dark:hover:text-stone-300"
-            aria-label="Dismiss undo"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <UndoToast
+          message={`${undoDelete.ids.length} note${undoDelete.ids.length === 1 ? "" : "s"} moved to Trash`}
+          detail={undoDelete.deletedAt ? `· ${relativeTime(undoDelete.deletedAt)}` : undefined}
+          error={undoError}
+          busy={restoreNote.isPending}
+          onUndo={() => void undoTrash()}
+          onDismiss={() => setUndoDelete(null)}
+        />
       ) : null}
+
+      <ConfirmModal
+        open={confirmBulkDelete}
+        title="Move notes to Trash"
+        confirmLabel="Move to Trash"
+        destructive
+        busy={bulkRunning}
+        onCancel={() => setConfirmBulkDelete(false)}
+        onConfirm={() => {
+          setConfirmBulkDelete(false);
+          void performBulk("delete");
+        }}
+      >
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Move {selectedIds.size} note{selectedIds.size === 1 ? "" : "s"} to Trash? You can
+          restore them from Trash.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

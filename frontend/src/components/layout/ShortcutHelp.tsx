@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Modal } from "../ui/Modal";
 
 interface Shortcut {
@@ -50,7 +50,6 @@ function focusSearch(): boolean {
 
 export function ShortcutHelp() {
   const [open, setOpen] = useState(false);
-  const previousFocus = useRef<HTMLElement | null>(null);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -66,8 +65,6 @@ export function ShortcutHelp() {
           return;
         }
         if (document.querySelector("[role='dialog'][aria-modal='true']")) return;
-        previousFocus.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setOpen(true);
         return;
       }
@@ -81,18 +78,6 @@ export function ShortcutHelp() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, close]);
-
-  useEffect(() => {
-    if (!open) return;
-    const dialog = document.querySelector("[role='dialog'][aria-label='Keyboard shortcuts']");
-    dialog?.querySelector<HTMLButtonElement>("button[aria-label='Close']")?.focus();
-
-    return () => {
-      const previous = previousFocus.current;
-      previousFocus.current = null;
-      if (previous?.isConnected) previous.focus();
-    };
-  }, [open]);
 
   return (
     <Modal open={open} onClose={close} title="Keyboard shortcuts">

@@ -1,4 +1,5 @@
 """Defensive JSON extraction for free-form model output."""
+
 from __future__ import annotations
 
 import json

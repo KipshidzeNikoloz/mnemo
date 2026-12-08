@@ -1,4 +1,5 @@
 """Note comments endpoints; space viewers may comment."""
+
 from __future__ import annotations
 
 import uuid

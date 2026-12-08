@@ -1,4 +1,5 @@
 """Telegram bot lifecycle owned by the FastAPI lifespan."""
+
 from __future__ import annotations
 
 import asyncio

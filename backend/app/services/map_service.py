@@ -1,4 +1,5 @@
 """Geotagged note listing for the map view."""
+
 from __future__ import annotations
 
 import re

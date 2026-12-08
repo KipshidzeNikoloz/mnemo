@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Check,
   Copy,
@@ -24,8 +25,11 @@ import {
   useUpdateSpace,
 } from "../../api/queries";
 import type { MemberOut, SpaceOut, SpaceRole } from "../../api/types";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { ErrorBanner } from "../../components/ui/Feedback";
 import { useSpace } from "../../context/SpaceContext";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useTransientNotice } from "../../hooks/useTransientNotice";
 import { errorMessage, relativeTime } from "../../lib/utils";
 
 const ROLES: SpaceRole[] = ["owner", "editor", "viewer"];
@@ -38,16 +42,11 @@ export function SpacesTab() {
   const [description, setDescription] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice, clearNotice } = useTransientNotice(2500);
 
   const clearMessages = () => {
     setError(null);
-    setNotice(null);
-  };
-
-  const flash = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(null), 2500);
+    clearNotice();
   };
 
   const create = () => {
@@ -59,7 +58,7 @@ export function SpacesTab() {
         onSuccess: () => {
           setName("");
           setDescription("");
-          flash("Space created");
+          showNotice("Space created");
         },
         onError: (err) => setError(errorMessage(err)),
       },
@@ -72,7 +71,7 @@ export function SpacesTab() {
     joinSpace.mutate(joinCode.trim(), {
       onSuccess: () => {
         setJoinCode("");
-        flash("Joined space");
+        showNotice("Joined space");
       },
       onError: (err) => setError(errorMessage(err)),
     });
@@ -168,6 +167,7 @@ export function SpacesTab() {
 function SpaceCard({ space }: { space: SpaceOut }) {
   const { data: me } = useMe();
   const { selectedSpaceId, setSelectedSpaceId } = useSpace();
+  const navigate = useNavigate();
   const { data: members = [], isLoading: membersLoading } = useMembers(space.id);
   const addMember = useAddMember(space.id);
   const updateRole = useUpdateMemberRole(space.id);
@@ -175,23 +175,20 @@ function SpaceCard({ space }: { space: SpaceOut }) {
   const updateSpace = useUpdateSpace();
   const deleteSpace = useDeleteSpace();
   const regenerate = useRegenerateInvite();
+  const { notice, showNotice, clearNotice } = useTransientNotice(2500);
+  const { copied, copy } = useCopyToClipboard(2000);
   const [identifier, setIdentifier] = useState("");
   const [role, setRole] = useState<SpaceRole>("editor");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(space.name);
   const [description, setDescription] = useState(space.description ?? "");
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<MemberOut | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const clearMessages = () => {
     setError(null);
-    setNotice(null);
-  };
-
-  const flash = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(null), 2500);
+    clearNotice();
   };
 
   const isOwner = space.role === "owner";
@@ -199,13 +196,8 @@ function SpaceCard({ space }: { space: SpaceOut }) {
 
   const copyInvite = async () => {
     clearMessages();
-    try {
-      await navigator.clipboard.writeText(space.invite_code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError("Clipboard access was denied.");
-    }
+    const ok = await copy(space.invite_code);
+    if (!ok) setError("Clipboard access was denied.");
   };
 
   const add = () => {
@@ -216,7 +208,7 @@ function SpaceCard({ space }: { space: SpaceOut }) {
       {
         onSuccess: () => {
           setIdentifier("");
-          flash("Member added");
+          showNotice("Member added");
         },
         onError: (err) => setError(errorMessage(err)),
       },
@@ -231,7 +223,7 @@ function SpaceCard({ space }: { space: SpaceOut }) {
       {
         onSuccess: () => {
           setEditing(false);
-          flash("Space updated");
+          showNotice("Space updated");
         },
         onError: (err) => setError(errorMessage(err)),
       },
@@ -244,18 +236,21 @@ function SpaceCard({ space }: { space: SpaceOut }) {
     updateRole.mutate(
       { userId, role: nextRole },
       {
-        onSuccess: () => flash("Role updated"),
+        onSuccess: () => showNotice("Role updated"),
         onError: (err) => setError(errorMessage(err)),
       },
     );
   };
 
-  const remove = (member: MemberOut) => {
-    if (removeMember.isPending) return;
-    if (!window.confirm(`Remove ${member.display_name} from this space?`)) return;
+  const remove = () => {
+    const member = pendingRemove;
+    if (!member || removeMember.isPending) return;
     clearMessages();
     removeMember.mutate(member.user_id, {
-      onSuccess: () => flash("Member removed"),
+      onSuccess: () => {
+        showNotice("Member removed");
+        setPendingRemove(null);
+      },
       onError: (err) => setError(errorMessage(err)),
     });
   };
@@ -264,7 +259,19 @@ function SpaceCard({ space }: { space: SpaceOut }) {
     if (regenerate.isPending) return;
     clearMessages();
     regenerate.mutate(space.id, {
-      onSuccess: () => flash("Invite code regenerated"),
+      onSuccess: () => showNotice("Invite code regenerated"),
+      onError: (err) => setError(errorMessage(err)),
+    });
+  };
+
+  const deleteCurrentSpace = () => {
+    clearMessages();
+    if (deleteSpace.isPending) return;
+    deleteSpace.mutate(space.id, {
+      onSuccess: () => {
+        if (isSelected) setSelectedSpaceId(null);
+        setDeleteConfirmOpen(false);
+      },
       onError: (err) => setError(errorMessage(err)),
     });
   };
@@ -322,7 +329,10 @@ function SpaceCard({ space }: { space: SpaceOut }) {
           <button
             type="button"
             className="btn-secondary px-2.5 py-1 text-xs"
-            onClick={() => setSelectedSpaceId(isSelected ? null : space.id)}
+            onClick={() => {
+              setSelectedSpaceId(isSelected ? null : space.id);
+              navigate("/");
+            }}
           >
             {isSelected ? "Currently viewing" : "View feed"}
           </button>
@@ -387,7 +397,7 @@ function SpaceCard({ space }: { space: SpaceOut }) {
                 isOwner={isOwner}
                 isSelf={member.user_id === me?.id}
                 onChangeRole={(nextRole) => changeRole(member.user_id, nextRole)}
-                onRemove={() => remove(member)}
+                onRemove={() => setPendingRemove(member)}
                 disabled={updateRole.isPending || removeMember.isPending}
               />
             ))}
@@ -438,15 +448,7 @@ function SpaceCard({ space }: { space: SpaceOut }) {
             className="btn-ghost px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
             onClick={() => {
               clearMessages();
-              if (deleteSpace.isPending) return;
-              if (window.confirm(`Delete space “${space.name}” and all its notes?`)) {
-                deleteSpace.mutate(space.id, {
-                  onSuccess: () => {
-                    if (isSelected) setSelectedSpaceId(null);
-                  },
-                  onError: (err) => setError(errorMessage(err)),
-                });
-              }
+              setDeleteConfirmOpen(true);
             }}
             disabled={deleteSpace.isPending}
           >
@@ -454,6 +456,34 @@ function SpaceCard({ space }: { space: SpaceOut }) {
           </button>
         </div>
       ) : null}
+
+      <ConfirmModal
+        open={pendingRemove !== null}
+        title="Remove member"
+        destructive
+        busy={removeMember.isPending}
+        confirmLabel="Remove member"
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={remove}
+      >
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Remove {pendingRemove?.display_name ?? "this member"} from this space?
+        </p>
+      </ConfirmModal>
+
+      <ConfirmModal
+        open={deleteConfirmOpen}
+        title="Delete space"
+        destructive
+        busy={deleteSpace.isPending}
+        confirmLabel="Delete space"
+        onCancel={() => setDeleteConfirmOpen(false)}
+        onConfirm={deleteCurrentSpace}
+      >
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Delete space “{space.name}” and all its notes? This cannot be undone.
+        </p>
+      </ConfirmModal>
     </section>
   );
 }

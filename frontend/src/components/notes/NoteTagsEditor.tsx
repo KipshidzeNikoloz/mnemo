@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Search, X } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import {
   useAddNoteTag,
   useCreateTag,
@@ -7,7 +7,9 @@ import {
   useTags,
 } from "../../api/queries";
 import type { NoteOut, TagOut } from "../../api/types";
-import { CUSTOM_TAG_DARK_TEXT_CLASS, errorMessage, tagStyle } from "../../lib/utils";
+import { errorMessage } from "../../lib/utils";
+import { Modal } from "../ui/Modal";
+import { TagChip } from "../ui/TagChip";
 
 interface NoteTagsEditorProps {
   note: NoteOut;
@@ -104,23 +106,17 @@ export function NoteTagsPanel({ note, autoFocus = false }: NoteTagsPanelProps) {
       {selected.length ? (
         <div className="flex flex-wrap gap-1.5">
           {selected.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => void toggle(tag)}
-              disabled={pendingKey !== null}
-              className={`chip inline-flex items-center gap-1 border text-[11px] font-medium disabled:opacity-60 ${CUSTOM_TAG_DARK_TEXT_CLASS}`}
-              style={tagStyle(tag.color)}
-              title={`Remove #${tag.name}`}
-              aria-label={`Remove #${tag.name}`}
-            >
-              #{tag.name}
+            <span key={tag.id} className="inline-flex items-center gap-1">
+              <TagChip
+                tag={tag}
+                size="sm"
+                onRemove={pendingKey === null ? () => void toggle(tag) : undefined}
+                className={pendingKey === tag.id ? "opacity-60" : undefined}
+              />
               {pendingKey === tag.id ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <X className="h-3 w-3" />
-              )}
-            </button>
+                <Loader2 className="h-3 w-3 animate-spin text-teal-600" />
+              ) : null}
+            </span>
           ))}
         </div>
       ) : (
@@ -155,12 +151,7 @@ export function NoteTagsPanel({ note, autoFocus = false }: NoteTagsPanelProps) {
             key={tag.id}
             className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-stone-100 dark:hover:bg-stone-800"
           >
-            <span
-              className={`chip inline-flex items-center border text-[11px] font-medium ${CUSTOM_TAG_DARK_TEXT_CLASS}`}
-              style={tagStyle(tag.color)}
-            >
-              #{tag.name}
-            </span>
+            <TagChip tag={tag} size="sm" />
             <button
               type="button"
               onClick={() => void toggle(tag)}
@@ -212,50 +203,18 @@ export function NoteTagsPanel({ note, autoFocus = false }: NoteTagsPanelProps) {
 }
 
 export function NoteTagsEditor({ note, open, onClose }: NoteTagsEditorProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit note tags"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Edit tags"
+      footer={
+        <button type="button" className="btn-primary" onClick={onClose}>
+          Done
+        </button>
+      }
     >
-      <div className="w-full max-w-md space-y-3 rounded-2xl bg-paper-light p-4 shadow-xl dark:bg-stone-900">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-serif text-lg font-semibold text-stone-900 dark:text-stone-50">
-            Edit tags
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-ghost rounded-full p-1.5"
-            aria-label="Close tag editor"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <NoteTagsPanel note={note} autoFocus />
-
-        <div className="flex justify-end border-t border-stone-100 pt-3 dark:border-stone-800">
-          <button type="button" className="btn-primary" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
+      <NoteTagsPanel note={note} autoFocus />
+    </Modal>
   );
 }

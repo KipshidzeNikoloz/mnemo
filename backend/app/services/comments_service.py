@@ -1,4 +1,5 @@
 """Comment creation and serialisation with permission helpers."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -24,9 +25,7 @@ def serialize_comment(comment: Comment, author: User | None) -> dict[str, Any]:
     }
 
 
-async def create_comment(
-    db: AsyncSession, user: User, note: Note, body: str
-) -> dict[str, Any]:
+async def create_comment(db: AsyncSession, user: User, note: Note, body: str) -> dict[str, Any]:
     text = (body or "").strip()
     if not text:
         raise HTTPException(status_code=422, detail="Comment body is required")

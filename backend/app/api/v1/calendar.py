@@ -1,4 +1,5 @@
 """Calendar month and day views."""
+
 from __future__ import annotations
 
 import uuid

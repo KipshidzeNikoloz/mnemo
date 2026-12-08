@@ -1,4 +1,5 @@
 """Helpers for ``[[note:<uuid>|label]]`` references between journal notes."""
+
 from __future__ import annotations
 
 import re

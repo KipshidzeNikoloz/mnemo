@@ -1,4 +1,5 @@
 """Fernet encryption for user-supplied third-party API keys."""
+
 from __future__ import annotations
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -23,13 +24,16 @@ def decrypt_secret(value: str | None) -> str | None:
         return None
 
 
-def mask_secret(value: str | None) -> str | None:
-    if not value:
-        return None
-    plain = decrypt_secret(value) or ""
+def mask_plain_secret(plain: str | None) -> str | None:
     if not plain:
         return None
     if len(plain) <= 8:
         return "••••"
     prefix = plain[:3] if plain.startswith("sk-") else plain[:2]
     return f"{prefix}••••{plain[-4:]}"
+
+
+def mask_secret(value: str | None) -> str | None:
+    if not value:
+        return None
+    return mask_plain_secret(decrypt_secret(value))

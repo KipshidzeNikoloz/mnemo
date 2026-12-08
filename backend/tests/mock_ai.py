@@ -1,4 +1,5 @@
 """Deterministic local OpenAI-compatible / whisper.cpp mock server for adapter and worker tests."""
+
 from __future__ import annotations
 
 import json
@@ -39,9 +40,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        state.requests.append(
-            {"method": "GET", "path": self.path, "headers": dict(self.headers)}
-        )
+        state.requests.append({"method": "GET", "path": self.path, "headers": dict(self.headers)})
         if self.path.rstrip("/").endswith("/models"):
             self._send(200, {"data": [{"id": "mock-text"}, {"id": "mock-whisper"}]})
         else:
@@ -70,9 +69,7 @@ class Handler(BaseHTTPRequestHandler):
             content = "```json\n" + json.dumps(state.chat_result) + "\n```"
             self._send(200, {"choices": [{"message": {"content": content}}]})
         elif path.endswith("/messages"):
-            self._send(
-                200, {"content": [{"type": "text", "text": json.dumps(state.chat_result)}]}
-            )
+            self._send(200, {"content": [{"type": "text", "text": json.dumps(state.chat_result)}]})
         elif path.endswith("/audio/transcriptions") or path.endswith("/inference"):
             self._send(200, {"text": state.transcript})
         else:

@@ -10,8 +10,3 @@ playwright-report/
 test-results/
 .coverage
 coverage/
-ui-*.png
-ui-*.txt
-ui-*.headers
-ui-*.body
-.agent-contract.md

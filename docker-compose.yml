@@ -1,90 +1,31 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${MNEMO_IMAGE:-ghcr.io/kipshidzenikoloz/mnemo:latest}
     restart: unless-stopped
     ports:
-      # Local-only by default; put a TLS reverse proxy in front for remote access.
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     env_file:
       - path: .env
         required: false
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      APP_PORT: ${APP_PORT:-8080}
-      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in .env, e.g. postgresql://journal:<strong-password>@postgres:5432/journal}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}"
-      APP_SECRET_KEY: "${APP_SECRET_KEY:?Set APP_SECRET_KEY in .env to a generated Fernet key}"
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
-      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
-      MAX_FILES_PER_NOTE: ${MAX_FILES_PER_NOTE:-12}
-      STORAGE_QUOTA_MB: ${STORAGE_QUOTA_MB:-0}
-      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-}
-      DOCS_ENABLED: ${DOCS_ENABLED:-false}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      DEFAULT_TEXT_PROVIDER: ${DEFAULT_TEXT_PROVIDER:-openai_compatible}
-      DEFAULT_TEXT_BASE_URL: ${DEFAULT_TEXT_BASE_URL:-}
-      DEFAULT_TEXT_API_KEY: ${DEFAULT_TEXT_API_KEY:-}
-      DEFAULT_TEXT_MODEL: ${DEFAULT_TEXT_MODEL:-}
-      DEFAULT_TEXT_JSON_MODE: ${DEFAULT_TEXT_JSON_MODE:-auto}
-      DEFAULT_AUDIO_PROVIDER: ${DEFAULT_AUDIO_PROVIDER:-openai_compatible_audio}
-      DEFAULT_AUDIO_BASE_URL: ${DEFAULT_AUDIO_BASE_URL:-}
-      DEFAULT_AUDIO_API_KEY: ${DEFAULT_AUDIO_API_KEY:-}
-      DEFAULT_AUDIO_MODEL: ${DEFAULT_AUDIO_MODEL:-}
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: ${APP_MEM_LIMIT:-1g}
-    cpus: ${APP_CPU_LIMIT:-2.0}
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=4)"]
-      interval: 30s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-journal}:${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-journal}}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Set APP_SECRET_KEY in .env to a generated Fernet key}
     volumes:
       - media_data:/data/media
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
 
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-journal}
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-journal}
     volumes:
       - pg_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-journal} -d ${POSTGRES_DB:-journal}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  ollama:
-    profiles: ["local-ai"]
-    image: ollama/ollama:0.40.21
-    restart: unless-stopped
-    volumes:
-      - ollama_data:/root/.ollama
-
-  whisper:
-    profiles: ["local-ai"]
-    image: fedirz/faster-whisper-server:0.5.0-cpu
-    restart: unless-stopped
-    volumes:
-      - whisper_data:/root/.cache/huggingface
 
 volumes:
   pg_data:
   media_data:
-  ollama_data:
-  whisper_data:

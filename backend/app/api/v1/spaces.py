@@ -1,4 +1,5 @@
 """Shared space endpoints with member/role based access control."""
+
 from __future__ import annotations
 
 import uuid
@@ -125,9 +126,7 @@ async def post_space_member(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    member, target = await add_member(
-        db, user, space_id, payload.username_or_email, payload.role
-    )
+    member, target = await add_member(db, user, space_id, payload.username_or_email, payload.role)
     await db.commit()
     return serialize_member(member, target)
 

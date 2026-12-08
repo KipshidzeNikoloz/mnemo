@@ -71,7 +71,7 @@ export function Lightbox({ images, index, onIndexChange, onClose }: LightboxProp
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-stone-950/90"
+      className="fixed inset-0 z-[1400] flex flex-col bg-stone-950/90"
       role="dialog"
       aria-modal="true"
       aria-label="Image preview"
@@ -156,7 +156,7 @@ export function Lightbox({ images, index, onIndexChange, onClose }: LightboxProp
           src={current.url}
           alt={current.original_filename}
           className="max-h-full max-w-full rounded-lg object-contain"
-          style={{ zoom }}
+          style={{ transform: `scale(${zoom})` }}
           draggable={false}
         />
       </div>

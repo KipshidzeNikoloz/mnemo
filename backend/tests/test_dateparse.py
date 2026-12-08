@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 
 from app.common.dateparse import (
     extract_hashtags,
@@ -10,7 +10,7 @@ from app.common.dateparse import (
 
 def anchor() -> datetime:
     # Tuesday 2026-12-08 10:00 UTC
-    return datetime(2026, 12, 8, 10, 0, tzinfo=timezone.utc)
+    return datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
 
 
 def test_label_excludes_hashtags():
@@ -54,7 +54,7 @@ def test_quoted_natural_phrase():
 
 def test_timezone_anchor_shifts_today():
     # 2026-12-08 16:00 UTC is 2026-12-09 01:00 in Tokyo.
-    late = datetime(2026, 12, 8, 16, 0, tzinfo=timezone.utc)
+    late = datetime(2026, 12, 8, 16, 0, tzinfo=UTC)
     refs = parse_note_dates("/date today", late, "Asia/Tokyo")
     assert refs[0].target_date == date(2026, 12, 9)
 
@@ -77,7 +77,7 @@ def test_slugify():
 
 
 def test_local_today_uses_timezone():
-    assert local_today("UTC") == datetime.now(timezone.utc).date()
+    assert local_today("UTC") == datetime.now(UTC).date()
 
 
 def test_directive_stops_before_markdown_link():

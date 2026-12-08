@@ -1,4 +1,5 @@
 """Owns every Telegram poller: the optional server bot plus per-user bots."""
+
 from __future__ import annotations
 
 import asyncio
@@ -131,9 +132,7 @@ class BotManager:
         for user_id, encrypted in rows:
             token = decrypt_secret(encrypted)
             if not token:
-                logger.warning(
-                    "Skipping Telegram bot for %s: unreadable token", user_id
-                )
+                logger.warning("Skipping Telegram bot for %s: unreadable token", user_id)
                 continue
             try:
                 await self.start_user_bot(user_id, token)

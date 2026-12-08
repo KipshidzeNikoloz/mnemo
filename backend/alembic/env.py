@@ -1,15 +1,29 @@
 """Async Alembic environment."""
+
 import asyncio
 
-from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from alembic import context
 from app.config import get_settings
-from app.db.base import Base
 from app.db import models  # noqa: F401  (register all tables)
+from app.db.base import Base
 
 config = context.config
+
+
+def run_migrations_offline() -> None:
+    """Render SQL without a database connection (``alembic upgrade --sql``)."""
+    context.configure(
+        url=get_settings().asyncpg_dsn,
+        target_metadata=Base.metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+        compare_type=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 def run_sync(connection):
@@ -29,4 +43,7 @@ async def run_async():
     await engine.dispose()
 
 
-asyncio.run(run_async())
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    asyncio.run(run_async())

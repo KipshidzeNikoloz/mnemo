@@ -84,7 +84,7 @@
     @apply bg-teal-700/10 text-teal-800 dark:bg-teal-400/10 dark:text-teal-300;
   }
   .modal-backdrop {
-    @apply fixed inset-0 z-40 flex items-end justify-center bg-stone-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4;
+    @apply fixed inset-0 z-[1300] flex items-end justify-center bg-stone-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4;
   }
   .modal-panel {
     @apply max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-stone-900 sm:max-w-2xl sm:rounded-2xl;
@@ -95,6 +95,9 @@
 }
 
 @layer utilities {
+  .safe-top {
+    padding-top: max(env(safe-area-inset-top), 0px);
+  }
   .safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom), 0px);
   }

@@ -1,4 +1,5 @@
 """Pending AI suggestion review: list, apply selected parts, dismiss."""
+
 from __future__ import annotations
 
 import uuid
@@ -6,20 +7,19 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.notes import sync_note_derived, upsert_ai_tags
+from app.common.notes import actionable_notes, sync_note_derived, upsert_ai_tags
 from app.db.base import get_db
 from app.db.models import (
     Attachment,
     AttachmentKind,
     Note,
-    SpaceMember,
-    SpaceRole,
     User,
 )
 from app.security.deps import get_current_user, get_note_access, get_space_member
+from app.services.notes_service import serialize_note, serialize_notes
 
 router = APIRouter(tags=["review"])
 
@@ -61,38 +61,19 @@ def _tag_selection(raw: Any) -> tuple[bool, list[str], bool]:
     return False, [], False
 
 
-def _actionable_notes(user: User):
-    """Notes the caller may review: personal author or owner/author-editor in a space."""
-    owner_spaces = select(SpaceMember.space_id).where(
-        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.owner
-    )
-    editor_spaces = select(SpaceMember.space_id).where(
-        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.editor
-    )
-    return or_(
-        and_(Note.space_id.is_(None), Note.author_id == user.id),
-        Note.space_id.in_(owner_spaces),
-        and_(Note.author_id == user.id, Note.space_id.in_(editor_spaces)),
-    )
-
-
 @router.get("/reviews")
 async def list_reviews(
     space_id: uuid.UUID | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.notes_service import serialize_note
-
-    query = select(Note).where(
-        _actionable_notes(user), Note.pending_suggestion.is_not(None)
-    )
+    query = select(Note).where(actionable_notes(user), Note.pending_suggestion.is_not(None))
     if space_id is not None:
         await get_space_member(db, user, space_id)
         query = query.where(Note.space_id == space_id)
     query = query.order_by(Note.updated_at.desc())
     notes = list((await db.execute(query)).scalars())
-    items = [await serialize_note(db, note, user) for note in notes]
+    items = await serialize_notes(db, notes)
     return {"items": items}
 
 
@@ -103,8 +84,6 @@ async def apply_review(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.notes_service import serialize_note
-
     note = await get_note_access(db, user, note_id, "review")
     pending = note.pending_suggestion if isinstance(note.pending_suggestion, dict) else None
     if pending is None:
@@ -170,7 +149,7 @@ async def apply_review(
     await sync_note_derived(db, note, user.timezone)
     await db.commit()
     await db.refresh(note)
-    return await serialize_note(db, note, user)
+    return await serialize_note(db, note)
 
 
 @router.post("/notes/{note_id}/review/dismiss")

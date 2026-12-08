@@ -1,7 +1,9 @@
 """Provider factories keyed by the canonical AI settings values."""
+
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from app.ai.base import (
     AnthropicText,
@@ -59,7 +61,6 @@ def build_audio_provider(
     base_url: str | None = None,
     api_key: str | None = None,
     model: str | None = None,
-    language: str | None = None,
     custom_headers: dict[str, str] | None = None,
     timeout: float | None = None,
 ) -> BaseAudioProvider:
@@ -108,7 +109,6 @@ def audio_provider_from_settings(
         base_url=settings.get("audio_base_url"),
         api_key=settings.get("audio_api_key"),
         model=settings.get("audio_model"),
-        language=settings.get("audio_language"),
         custom_headers=settings.get("audio_custom_headers") or {},
         timeout=timeout,
     )
@@ -123,7 +123,9 @@ def text_config_present(settings: Mapping[str, Any]) -> bool:
     provider = (settings.get("text_provider") or "").strip().lower()
     raw_base = (settings.get("text_base_url") or "").strip()
     base_ok = _valid_base_url(raw_base) or (provider == "anthropic" and not raw_base)
-    return bool(provider in TEXT_PROVIDERS and base_ok and (settings.get("text_model") or "").strip())
+    return bool(
+        provider in TEXT_PROVIDERS and base_ok and (settings.get("text_model") or "").strip()
+    )
 
 
 def audio_config_present(settings: Mapping[str, Any]) -> bool:

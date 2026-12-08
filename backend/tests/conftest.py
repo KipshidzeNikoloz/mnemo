@@ -1,5 +1,6 @@
 import asyncio
 import os
+import shutil
 import tempfile
 
 os.environ.setdefault("TESTING", "1")
@@ -8,7 +9,10 @@ os.environ.setdefault(
     os.environ.get("TEST_DATABASE_URL", "postgresql://journal:journal@localhost:55432/journal"),
 )
 os.environ.setdefault("APP_SECRET_KEY", "test-secret-key")
-os.environ.setdefault("MEDIA_DIR", tempfile.mkdtemp(prefix="journal-media-"))
+MEDIA_DIR = os.environ.get("MEDIA_DIR")
+if MEDIA_DIR is None:
+    MEDIA_DIR = tempfile.mkdtemp(prefix="journal-media-")
+    os.environ["MEDIA_DIR"] = MEDIA_DIR
 os.environ.setdefault("ALLOW_REGISTRATION", "true")
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("AI_ALLOWED_HOSTS", "127.0.0.1,localhost")
@@ -19,15 +23,20 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 
+import app.db.models  # noqa: F401  -- register every table in Base.metadata
 from app.db.base import Base, SessionLocal, engine
 from app.main import app
-from tests.mock_ai import state as mock_state
 from tests.mock_ai import start as start_mock_ai
+from tests.mock_ai import state as mock_state
 
-TRUNCATE = (
-    "TRUNCATE users, spaces, sessions, notes, note_date_refs, tags, note_tags, "
-    "comments, attachments, processing_jobs, app_settings RESTART IDENTITY CASCADE"
-)
+TABLES = [table.name for table in Base.metadata.sorted_tables if table.name != "alembic_version"]
+TRUNCATE = f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _temp_media():
+    yield
+    shutil.rmtree(MEDIA_DIR, ignore_errors=True)
 
 
 @pytest.fixture(scope="session", autouse=True)

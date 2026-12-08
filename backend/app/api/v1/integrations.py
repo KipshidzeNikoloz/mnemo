@@ -1,10 +1,11 @@
 """Web-facing Telegram account linking and per-user bot endpoints."""
+
 from __future__ import annotations
 
 import logging
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -65,7 +66,7 @@ async def fetch_bot_username(token: str | None) -> str | None:
     if not token:
         return None
     cache_key = hash_session_token(token)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cached = _bot_username_cache.get(cache_key)
     if cached is not None:
         if now - cached[1] < BOT_USERNAME_TTL:
@@ -138,30 +139,20 @@ async def configure_user_bot(
 
     server_token = get_settings().telegram_bot_token.strip()
     if server_token and token_hash == hash_session_token(server_token):
-        raise HTTPException(
-            status_code=409, detail="This token is already used by the server bot"
-        )
+        raise HTTPException(status_code=409, detail="This token is already used by the server bot")
 
     owner_id = (
-        await db.execute(
-            select(User.id).where(User.telegram_bot_token_hash == token_hash)
-        )
+        await db.execute(select(User.id).where(User.telegram_bot_token_hash == token_hash))
     ).scalar_one_or_none()
     if owner_id is not None and owner_id != user.id:
-        raise HTTPException(
-            status_code=409, detail="This token is already used by another user"
-        )
+        raise HTTPException(status_code=409, detail="This token is already used by another user")
 
     username = await fetch_bot_username(token)
     if username is None:
-        raise HTTPException(
-            status_code=502, detail="Could not reach the Telegram Bot API"
-        )
+        raise HTTPException(status_code=502, detail="Could not reach the Telegram Bot API")
 
     changing_bot = user.telegram_bot_token_hash != token_hash
-    previous_token = (
-        decrypt_secret(user.telegram_bot_token_encrypted) if changing_bot else None
-    )
+    previous_token = decrypt_secret(user.telegram_bot_token_encrypted) if changing_bot else None
     try:
         await bot_manager.start_user_bot(user.id, token, username)
     except Exception as exc:
@@ -170,9 +161,7 @@ async def configure_user_bot(
             user.id,
             type(exc).__name__,
         )
-        raise HTTPException(
-            status_code=502, detail="Could not start the Telegram bot"
-        ) from None
+        raise HTTPException(status_code=502, detail="Could not start the Telegram bot") from None
 
     if changing_bot:
         _drop_cached_bot_username(previous_token)
@@ -222,12 +211,10 @@ async def create_pair_code(
 
     bot_username = await fetch_bot_username(token)
     if bot_username is None:
-        raise HTTPException(
-            status_code=502, detail="Could not reach the Telegram Bot API"
-        )
+        raise HTTPException(status_code=502, detail="Could not reach the Telegram Bot API")
 
     code = secrets.token_urlsafe(24)
-    expires_at = datetime.now(timezone.utc) + PAIR_CODE_TTL
+    expires_at = datetime.now(UTC) + PAIR_CODE_TTL
     user.telegram_pair_token_hash = hash_session_token(code)
     user.telegram_pair_expires_at = expires_at
     await db.commit()

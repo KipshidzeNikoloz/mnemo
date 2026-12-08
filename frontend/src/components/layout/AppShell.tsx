@@ -1,5 +1,7 @@
 import { Outlet } from "react-router-dom";
-import { DesktopSidebar, MobileHeader, MobileNav } from "./Sidebar";
+import { MobileHeader } from "./MobileHeader";
+import { MobileNav } from "./MobileNav";
+import { DesktopSidebar } from "./Sidebar";
 import { ShortcutHelp } from "./ShortcutHelp";
 
 export function AppShell() {

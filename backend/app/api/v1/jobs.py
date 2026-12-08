@@ -1,42 +1,27 @@
 """Processing job listing and retry endpoints."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.notes import actionable_notes
 from app.db.base import get_db
 from app.db.models import (
     JobStage,
     JobStatus,
     Note,
     ProcessingJob,
-    SpaceMember,
-    SpaceRole,
     User,
 )
 from app.security.deps import get_current_user, get_note_access
 from app.worker.runner import wake_worker
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
-
-
-def _actionable_notes(user: User):
-    """Notes whose jobs the caller may act on (write/review access)."""
-    owner_spaces = select(SpaceMember.space_id).where(
-        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.owner
-    )
-    editor_spaces = select(SpaceMember.space_id).where(
-        SpaceMember.user_id == user.id, SpaceMember.role == SpaceRole.editor
-    )
-    return or_(
-        and_(Note.space_id.is_(None), Note.author_id == user.id),
-        Note.space_id.in_(owner_spaces),
-        and_(Note.author_id == user.id, Note.space_id.in_(editor_spaces)),
-    )
 
 
 def job_to_dict(job: ProcessingJob) -> dict:
@@ -68,7 +53,7 @@ async def list_jobs(
     query = (
         select(ProcessingJob)
         .join(Note, ProcessingJob.note_id == Note.id)
-        .where(_actionable_notes(user))
+        .where(actionable_notes(user))
     )
     if job_status is not None:
         query = query.where(ProcessingJob.status == job_status)
@@ -98,7 +83,7 @@ async def retry_job(
         )
     job.status = JobStatus.queued
     job.attempts = 0
-    job.run_after = datetime.now(timezone.utc)
+    job.run_after = datetime.now(UTC)
     job.error_message = None
     job.started_at = None
     job.finished_at = None

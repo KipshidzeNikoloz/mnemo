@@ -1,4 +1,5 @@
 """Scoped tag CRUD."""
+
 from __future__ import annotations
 
 import uuid

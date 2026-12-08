@@ -6,6 +6,7 @@ single client consume the quota of unrelated accounts.  State is process-local
 and intentionally simple: the application runs as a single API process and the
 limiter is a brute-force speed bump, not an authorization boundary.
 """
+
 from __future__ import annotations
 
 import math

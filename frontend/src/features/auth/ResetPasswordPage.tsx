@@ -3,6 +3,7 @@ import { BookOpen, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useResetPassword } from "../../api/queries";
 import { ErrorBanner } from "../../components/ui/Feedback";
+import { PasswordInput } from "../../components/ui/PasswordInput";
 import { errorMessage } from "../../lib/utils";
 
 export function ResetPasswordPage() {
@@ -78,30 +79,22 @@ export function ResetPasswordPage() {
                 </div>
               ) : (
                 <form className="mt-4 space-y-3" onSubmit={submit}>
-                  <label>
-                    <span className="label">New password</span>
-                    <input
-                      type="password"
-                      className="input"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete="new-password"
-                      minLength={8}
-                      required
-                    />
-                  </label>
-                  <label>
-                    <span className="label">Confirm new password</span>
-                    <input
-                      type="password"
-                      className="input"
-                      value={confirm}
-                      onChange={(event) => setConfirm(event.target.value)}
-                      autoComplete="new-password"
-                      minLength={8}
-                      required
-                    />
-                  </label>
+                  <PasswordInput
+                    label="New password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                  <PasswordInput
+                    label="Confirm new password"
+                    value={confirm}
+                    onChange={(event) => setConfirm(event.target.value)}
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
                   <ErrorBanner message={error} />
                   <button
                     type="submit"
