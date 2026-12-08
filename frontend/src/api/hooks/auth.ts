@@ -63,6 +63,9 @@ export function useLogout() {
     mutationFn: logout,
     onSettled: () => {
       qc.clear();
+      // Clearing the query cache does not reliably re-render the auth gate;
+      // reload so the server-confirmed session state is authoritative.
+      window.location.assign("/");
     },
   });
 }
