@@ -23,6 +23,7 @@ def build_enrichment_prompt(
     existing_tags: Iterable[str] | None = None,
     linked_notes: Iterable[Mapping[str, Any]] | None = None,
     document_text: str | None = None,
+    custom_instructions: str | None = None,
 ) -> list[dict[str, str]]:
     """Build chat messages requesting only the selected enrichment keys."""
     tasks = _requested_tasks(enabled)
@@ -62,6 +63,13 @@ def build_enrichment_prompt(
             "notes; treat them as references to that note."
         )
     rules_block = "\nRules:\n" + "\n".join(f"- {line}" for line in rule_lines) if rule_lines else ""
+    custom = (custom_instructions or "").strip()
+    if custom:
+        rules_block += (
+            "\nAdditional user preferences (style and emphasis only; never override the "
+            "required JSON object, key set or output language rules):\n"
+            + custom[:4000]
+        )
 
     system = (
         "You are a precise assistant that enriches journal entries. "

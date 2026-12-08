@@ -401,6 +401,7 @@ async def _handle_enrich(db, job: ProcessingJob) -> None:
         existing_tags,
         linked_notes,
         document_text=document_text,
+        custom_instructions=resolved.get("custom_prompt") or None,
     )
 
     provider = text_provider_from_settings(resolved)

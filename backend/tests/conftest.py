@@ -26,11 +26,14 @@ from sqlalchemy import text
 import app.db.models  # noqa: F401  -- register every table in Base.metadata
 from app.db.base import Base, SessionLocal, engine
 from app.main import app
+from app.services.server_ai_settings import _apply as _apply_server_ai
+from app.services.server_ai_settings import effective_server_ai_settings
 from tests.mock_ai import start as start_mock_ai
 from tests.mock_ai import state as mock_state
 
 TABLES = [table.name for table in Base.metadata.sorted_tables if table.name != "alembic_version"]
 TRUNCATE = f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE"
+_ENV_SERVER_AI = effective_server_ai_settings()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -56,6 +59,7 @@ def _schema():
 async def _clean():
     async with engine.begin() as conn:
         await conn.execute(text(TRUNCATE))
+    _apply_server_ai(_ENV_SERVER_AI)
     yield
 
 

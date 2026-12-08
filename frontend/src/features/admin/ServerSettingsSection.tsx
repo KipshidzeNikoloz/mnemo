@@ -6,7 +6,8 @@ import {
 } from "../../api/queries";
 import { ErrorBanner } from "../../components/ui/Feedback";
 import { errorMessage } from "../../lib/utils";
-import { InlineStatus, ProviderRow } from "./AdminParts";
+import { InlineStatus } from "./AdminParts";
+import { AdminAIProviders } from "./AdminAIProviders";
 
 export function ServerSettingsSection() {
   const settingsQuery = useAdminSettings();
@@ -65,7 +66,7 @@ export function ServerSettingsSection() {
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-stone-400" />
           <h2 className="text-sm font-semibold text-stone-800 dark:text-stone-100">
-            Server AI defaults
+            AI providers for everyone
           </h2>
         </div>
 
@@ -86,20 +87,7 @@ export function ServerSettingsSection() {
           </div>
         ) : settings ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                  Text provider
-                </h3>
-                <ProviderRow defaults={settings.default_text} />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                  Audio provider
-                </h3>
-                <ProviderRow defaults={settings.default_audio} />
-              </div>
-            </div>
+            <AdminAIProviders />
 
             <div className="border-t border-stone-100 pt-3 dark:border-stone-800">
               <label className="flex items-start gap-3">

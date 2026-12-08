@@ -269,6 +269,19 @@ export interface MapNotesResponse {
 }
 
 export interface AISettingsOut {
+  auto_transcribe: boolean;
+  auto_title: boolean;
+  auto_summary: boolean;
+  auto_tags: boolean;
+  review_mode: string;
+  custom_prompt: string;
+  text_configured?: boolean;
+  audio_configured?: boolean;
+}
+
+export type AISettingsUpdate = Partial<AISettingsOut>;
+
+export interface ServerAISettingsOut {
   text_provider: string;
   text_base_url: string;
   text_api_key: string | null;
@@ -281,16 +294,11 @@ export interface AISettingsOut {
   audio_model: string;
   audio_language: string;
   audio_custom_headers: Record<string, string>;
-  auto_transcribe: boolean;
-  auto_title: boolean;
-  auto_summary: boolean;
-  auto_tags: boolean;
-  review_mode: string;
   text_configured?: boolean;
   audio_configured?: boolean;
 }
 
-export type AISettingsUpdate = Partial<AISettingsOut>;
+export type ServerAISettingsUpdate = Partial<ServerAISettingsOut>;
 
 export interface AdminAIDefaults {
   provider: string;

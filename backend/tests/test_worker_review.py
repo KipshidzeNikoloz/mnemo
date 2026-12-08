@@ -21,39 +21,56 @@ from app.db.models import (
 )
 from app.worker import handlers
 from app.worker.handlers import process_job
-from tests.helpers import create_note, png_bytes, register, wav_bytes
+from tests.helpers import (
+    configure_ai_preferences,
+    configure_server_ai,
+    create_note,
+    png_bytes,
+    register,
+    wav_bytes,
+)
 from tests.mock_ai import state as mock_state
 
 UNREACHABLE_AI = "http://127.0.0.1:9/v1"
 
 
 async def configure_text(client, ai_server: str, **overrides) -> None:
-    payload = {
+    provider = {
         "text_provider": "openai_compatible",
         "text_base_url": ai_server,
         "text_model": "mock-text",
+    }
+    prefs = {
         "auto_title": True,
         "auto_summary": True,
         "auto_tags": True,
         "review_mode": "review_required",
     }
-    payload.update(overrides)
-    response = await client.put("/api/v1/settings/ai", json=payload)
+    for key, value in overrides.items():
+        if key.startswith("text_") or key.startswith("audio_"):
+            provider[key] = value
+        else:
+            prefs[key] = value
+    response = await configure_server_ai(client, **provider)
+    assert response.status_code == 200, response.text
+    response = await configure_ai_preferences(client, **prefs)
     assert response.status_code == 200, response.text
 
 
 async def configure_unreachable_text(client) -> None:
-    response = await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "text_provider": "openai_compatible",
-            "text_base_url": UNREACHABLE_AI,
-            "text_model": "mock-text",
-            "auto_title": True,
-            "auto_summary": False,
-            "auto_tags": False,
-            "review_mode": "auto_apply",
-        },
+    response = await configure_server_ai(
+        client,
+        text_provider="openai_compatible",
+        text_base_url=UNREACHABLE_AI,
+        text_model="mock-text",
+    )
+    assert response.status_code == 200, response.text
+    response = await configure_ai_preferences(
+        client,
+        auto_title=True,
+        auto_summary=False,
+        auto_tags=False,
+        review_mode="auto_apply",
     )
     assert response.status_code == 200, response.text
 
@@ -116,21 +133,25 @@ async def test_worker_chains_transcription_and_enrichment(make_client, ai_server
     client = await make_client()
     await register(client, "voice@example.com", "voice")
 
-    settings = {
-        "text_provider": "openai_compatible",
-        "text_base_url": ai_server,
-        "text_model": "mock-text",
-        "text_json_mode": "auto",
-        "audio_provider": "openai_compatible_audio",
-        "audio_base_url": ai_server,
-        "audio_model": "mock-whisper",
-        "auto_transcribe": True,
-        "auto_title": True,
-        "auto_summary": True,
-        "auto_tags": True,
-        "review_mode": "review_required",
-    }
-    saved = await client.put("/api/v1/settings/ai", json=settings)
+    saved = await configure_server_ai(
+        client,
+        text_provider="openai_compatible",
+        text_base_url=ai_server,
+        text_model="mock-text",
+        text_json_mode="auto",
+        audio_provider="openai_compatible_audio",
+        audio_base_url=ai_server,
+        audio_model="mock-whisper",
+    )
+    assert saved.status_code == 200, saved.text
+    saved = await configure_ai_preferences(
+        client,
+        auto_transcribe=True,
+        auto_title=True,
+        auto_summary=True,
+        auto_tags=True,
+        review_mode="review_required",
+    )
     assert saved.status_code == 200, saved.text
 
     created = await create_note(
@@ -291,16 +312,8 @@ async def test_ffmpeg_conversion_timeout_kills_the_process(monkeypatch, tmp_path
 async def test_granular_reprocess_jobs(make_client):
     client = await make_client()
     await register(client, "granular@example.com", "granular")
-    await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "text_provider": "openai_compatible",
-            "text_base_url": UNREACHABLE_AI,
-            "text_model": "mock",
-            "auto_title": False,
-            "auto_summary": False,
-            "auto_tags": False,
-        },
+    await configure_text(
+        client, UNREACHABLE_AI, auto_title=False, auto_summary=False, auto_tags=False
     )
     response = await create_note(client, {"body": "granular body"})
     assert response.status_code == 201, response.text
@@ -336,18 +349,14 @@ async def test_explicit_title_rerun_overwrites_existing_title(make_client, ai_se
 
     client = await make_client()
     await register(client, "retitle@example.com", "retitler")
-    await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "text_provider": "openai_compatible",
-            "text_base_url": ai_server,
-            "text_model": "mock-text",
-            "text_json_mode": "auto",
-            "auto_title": True,
-            "auto_summary": False,
-            "auto_tags": False,
-            "review_mode": "auto_apply",
-        },
+    await configure_text(
+        client,
+        ai_server,
+        text_json_mode="auto",
+        auto_title=True,
+        auto_summary=False,
+        auto_tags=False,
+        review_mode="auto_apply",
     )
     response = await create_note(
         client, {"body": "a note that needs a better title", "title": "Manual title"}
@@ -382,18 +391,20 @@ async def test_multiple_audio_recordings_transcribe_all(make_client, ai_server):
 
     client = await make_client()
     await register(client, "multiaudio@example.com", "multiaudio")
-    response = await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "audio_provider": "openai_compatible_audio",
-            "audio_base_url": ai_server,
-            "audio_model": "mock-whisper",
-            "auto_transcribe": True,
-            "auto_title": False,
-            "auto_summary": False,
-            "auto_tags": False,
-            "review_mode": "auto_apply",
-        },
+    response = await configure_server_ai(
+        client,
+        audio_provider="openai_compatible_audio",
+        audio_base_url=ai_server,
+        audio_model="mock-whisper",
+    )
+    assert response.status_code == 200, response.text
+    response = await configure_ai_preferences(
+        client,
+        auto_transcribe=True,
+        auto_title=False,
+        auto_summary=False,
+        auto_tags=False,
+        review_mode="auto_apply",
     )
     assert response.status_code == 200, response.text
     note_response = await create_note(
@@ -460,7 +471,9 @@ async def test_document_text_is_sent_to_enrichment(make_client, ai_server):
 
     client = await make_client()
     await register(client, "docai@example.com", "docai")
-    await configure_text(client, ai_server, auto_tags=False)
+    await configure_text(
+        client, ai_server, auto_tags=False, custom_prompt="Use concise, factual labels."
+    )
     note_response = await create_note(
         client,
         {"body": ""},
@@ -496,6 +509,7 @@ async def test_document_text_is_sent_to_enrichment(make_client, ai_server):
         messages = json.dumps(payload.get("messages", []))
         assert "Project kickoff notes" in messages
         assert "Attached document text" in messages
+        assert "Use concise, factual labels." in messages
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)

@@ -3,19 +3,27 @@ import {
   createAdminInvite,
   createUserResetToken,
   deleteAdminUser,
+  fetchServerAIModels,
   getAdminSettings,
   getAdminStats,
+  getServerAISettings,
   listAdminInvites,
   listAdminUsers,
   revokeAdminInvite,
+  testServerAIProvider,
   updateAdminSettings,
   updateAdminUser,
+  updateServerAISettings,
 } from "../endpoints/admin";
 import type {
   AdminSettings,
   AdminSettingsUpdate,
   AdminUserUpdate,
+  AIProviderModelsInput,
+  AIProviderTestInput,
   RegistrationInviteCreate,
+  ServerAISettingsOut,
+  ServerAISettingsUpdate,
 } from "../types";
 import { queryKeys } from "./shared";
 
@@ -32,6 +40,37 @@ export function useAdminSettings() {
     queryKey: queryKeys.adminSettings,
     queryFn: getAdminSettings,
     staleTime: 30_000,
+  });
+}
+
+export function useServerAISettings() {
+  return useQuery({
+    queryKey: queryKeys.serverAISettings,
+    queryFn: getServerAISettings,
+    staleTime: 30_000,
+  });
+}
+
+export function useUpdateServerAISettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ServerAISettingsUpdate) => updateServerAISettings(input),
+    onSuccess: (settings: ServerAISettingsOut) => {
+      qc.setQueryData(queryKeys.serverAISettings, settings);
+      void qc.invalidateQueries({ queryKey: queryKeys.aiSettings });
+    },
+  });
+}
+
+export function useTestServerAIProvider() {
+  return useMutation({
+    mutationFn: (input: AIProviderTestInput) => testServerAIProvider(input),
+  });
+}
+
+export function useFetchServerAIModels() {
+  return useMutation({
+    mutationFn: (input: AIProviderModelsInput) => fetchServerAIModels(input),
   });
 }
 

@@ -1,21 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createTelegramPairCode,
-  fetchAIModels,
   getAISettings,
   getTelegramStatus,
   removeTelegramBot,
   saveTelegramBot,
-  testAIProvider,
   unlinkTelegram,
   updateAISettings,
 } from "../endpoints/settings";
-import type {
-  AISettingsOut,
-  AISettingsUpdate,
-  AIProviderModelsInput,
-  AIProviderTestInput,
-} from "../types";
+import type { AISettingsOut, AISettingsUpdate } from "../types";
 import { queryKeys } from "./shared";
 
 export function useAISettings() {
@@ -41,18 +34,6 @@ export function useUpdateAISettings() {
     onSuccess: (settings: AISettingsOut) => {
       qc.setQueryData(queryKeys.aiSettings, settings);
     },
-  });
-}
-
-export function useTestAIProvider() {
-  return useMutation({
-    mutationFn: (input: AIProviderTestInput) => testAIProvider(input),
-  });
-}
-
-export function useFetchAIModels() {
-  return useMutation({
-    mutationFn: (input: AIProviderModelsInput) => fetchAIModels(input),
   });
 }
 

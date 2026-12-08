@@ -1,6 +1,12 @@
 import { request } from "../http";
 import type {
   AdminSettings,
+  AIModelsResponse,
+  AIProviderModelsInput,
+  AIProviderTestInput,
+  AITestResponse,
+  ServerAISettingsOut,
+  ServerAISettingsUpdate,
   AdminSettingsUpdate,
   AdminStats,
   AdminUserOut,
@@ -12,6 +18,17 @@ import type {
 } from "../types";
 
 export const getAdminStats = () => request<AdminStats>("/admin/stats");
+
+export const getServerAISettings = () => request<ServerAISettingsOut>("/admin/ai");
+
+export const updateServerAISettings = (input: ServerAISettingsUpdate) =>
+  request<ServerAISettingsOut>("/admin/ai", { method: "PUT", body: input });
+
+export const testServerAIProvider = (input: AIProviderTestInput) =>
+  request<AITestResponse>("/admin/ai/test", { method: "POST", body: input });
+
+export const fetchServerAIModels = (input: AIProviderModelsInput) =>
+  request<AIModelsResponse>("/admin/ai/models", { method: "POST", body: input });
 
 export const getAdminSettings = () => request<AdminSettings>("/admin/settings");
 

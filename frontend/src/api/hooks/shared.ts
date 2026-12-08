@@ -20,6 +20,7 @@ export const queryKeys = {
     ["calendar-day", date, spaceId ?? "personal"] as const,
   map: (filters: MapFilters) => ["map", filters] as const,
   aiSettings: ["ai-settings"] as const,
+  serverAISettings: ["server-ai-settings"] as const,
   adminStats: ["admin-stats"] as const,
   adminSettings: ["admin-settings"] as const,
   adminUsers: ["admin-users"] as const,

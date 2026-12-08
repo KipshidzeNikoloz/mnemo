@@ -1,11 +1,7 @@
 import { request } from "../http";
 import type {
-  AIModelsResponse,
   AISettingsOut,
   AISettingsUpdate,
-  AITestResponse,
-  AIProviderModelsInput,
-  AIProviderTestInput,
   TelegramBotInput,
   TelegramPairCodeOut,
   TelegramStatusOut,
@@ -15,12 +11,6 @@ export const getAISettings = () => request<AISettingsOut>("/settings/ai");
 
 export const updateAISettings = (input: AISettingsUpdate) =>
   request<AISettingsOut>("/settings/ai", { method: "PUT", body: input });
-
-export const testAIProvider = (input: AIProviderTestInput) =>
-  request<AITestResponse>("/settings/ai/test", { method: "POST", body: input });
-
-export const fetchAIModels = (input: AIProviderModelsInput) =>
-  request<AIModelsResponse>("/settings/ai/models", { method: "POST", body: input });
 
 export const getTelegramStatus = () =>
   request<TelegramStatusOut>("/integrations/telegram");

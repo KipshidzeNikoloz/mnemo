@@ -41,14 +41,16 @@ For TLS setup, see [Reverse proxy](reverse-proxy.md); for AI providers and local
 | `DOCS_ENABLED` | Expose `/docs`, `/redoc`, `/openapi.json` (default `false`); leave off on public deployments. |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. |
 | `AI_HTTP_TIMEOUT` | Timeout in seconds for provider enrichment/transcription calls (default `180`). |
-| `AI_ALLOWED_HOSTS` | Comma-separated host names, IPs or CIDRs allowed as private/local AI endpoints. See [Local AI](local-ai.md). |
+| `AI_ALLOWED_HOSTS` | Comma-separated host names, IPs or CIDRs allowed as private/local AI endpoints. Defaults to loopback, RFC1918 and ULA ranges; link-local metadata remains blocked. Empty disables the private allowance. See [Local AI](local-ai.md). |
 | `GEOCODE_USER_AGENT` | User-Agent sent to Nominatim (default `DailyJournalApp/1.0 (self-hosted)`); set a contact address for public use. |
 | `MEDIA_DIR` | Media root inside the container (default `/data/media`). |
 | `TELEGRAM_BOT_TOKEN` | Optional server-wide Telegram bot; empty keeps per-user bots available. |
-| `DEFAULT_TEXT_*` | Server-wide text fallback: `PROVIDER`, `BASE_URL`, `API_KEY`, `MODEL`, `JSON_MODE`. |
-| `DEFAULT_AUDIO_*` | Server-wide audio fallback: `PROVIDER`, `BASE_URL`, `API_KEY`, `MODEL`. |
+| `DEFAULT_TEXT_*` | Boot/deploy text fallback: `PROVIDER`, `BASE_URL`, `API_KEY`, `MODEL`, `JSON_MODE`. |
+| `DEFAULT_AUDIO_*` | Boot/deploy audio fallback: `PROVIDER`, `BASE_URL`, `API_KEY`, `MODEL`, `LANGUAGE`. |
 
-Per-user AI settings in the web UI override the server-wide defaults. `MNEMO_IMAGE` in
+Administrators configure the live providers in **Administration → AI providers**; those values
+override the environment fallbacks. Users configure only automation, review mode and custom AI
+instructions in **Settings → AI**. `MNEMO_IMAGE` in
 `.env` selects the prebuilt application image (default `:latest`); pin a tag or a
 `:sha-<commit>` value for reproducible upgrades.
 

@@ -20,21 +20,29 @@ from app.db.models import (
     User,
 )
 from app.security.crypto import encrypt_secret
-from tests.helpers import create_note, png_bytes, register
+from tests.helpers import (
+    configure_ai_preferences,
+    configure_server_ai,
+    create_note,
+    png_bytes,
+    register,
+)
 
 
 async def configure_unreachable_text(client) -> None:
-    response = await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "text_provider": "openai_compatible",
-            "text_base_url": "http://127.0.0.1:9/v1",
-            "text_model": "mock-text",
-            "auto_title": True,
-            "auto_summary": False,
-            "auto_tags": False,
-            "review_mode": "auto_apply",
-        },
+    response = await configure_server_ai(
+        client,
+        text_provider="openai_compatible",
+        text_base_url="http://127.0.0.1:9/v1",
+        text_model="mock-text",
+    )
+    assert response.status_code == 200, response.text
+    response = await configure_ai_preferences(
+        client,
+        auto_title=True,
+        auto_summary=False,
+        auto_tags=False,
+        review_mode="auto_apply",
     )
     assert response.status_code == 200, response.text
 

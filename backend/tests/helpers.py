@@ -78,3 +78,13 @@ async def create_note(
     return await client.post(
         "/api/v1/notes", data={"payload": json.dumps(payload)}, files=files or []
     )
+
+
+async def configure_server_ai(client: httpx.AsyncClient, **payload) -> httpx.Response:
+    """Configure the admin-owned provider endpoints."""
+    return await client.put("/api/v1/admin/ai", json=payload)
+
+
+async def configure_ai_preferences(client: httpx.AsyncClient, **payload) -> httpx.Response:
+    """Configure per-user automation, review and prompt preferences."""
+    return await client.put("/api/v1/settings/ai", json=payload)

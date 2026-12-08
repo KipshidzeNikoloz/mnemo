@@ -58,8 +58,9 @@ the complete table. API documentation stays disabled unless `DOCS_ENABLED=true`.
   space), note links (`[[note:<id>|Label]]`), tags, editable summaries and transcripts.
 - **Media**: browser voice recording, WebP images with thumbnails and a lightbox, documents,
   and an attachments library; uploads are MIME-checked and served through authenticated routes.
-- **AI**: OpenAI-compatible or Anthropic text and OpenAI-compatible or whisper.cpp audio,
-  encrypted keys, SSRF URL checks, durable jobs and an optional review queue. See
+- **AI**: admin-owned OpenAI-compatible or Anthropic text and OpenAI-compatible or whisper.cpp
+  audio providers with encrypted keys and SSRF checks; per-user automation, review mode and
+  custom instructions; durable jobs and an optional review queue. See
   [Local AI](docs/local-ai.md).
 - **Organization**: full-text search, multi-tag AND filters, date ranges, calendar `/date`
   references, OpenStreetMap notes with location snapshots, and shared spaces with roles.

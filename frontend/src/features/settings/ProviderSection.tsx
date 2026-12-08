@@ -33,11 +33,10 @@ interface ProviderSectionProps {
 function EndpointSecurityHint() {
   return (
     <span className="mt-1 block text-[11px] leading-relaxed text-stone-400 dark:text-stone-500">
-      Private, loopback and self-hosted endpoints are blocked unless their host name, IP or CIDR
-      block is listed in <code className="font-mono">AI_ALLOWED_HOSTS</code>. Add e.g.{" "}
-      <code className="font-mono">host.docker.internal</code> or{" "}
-      <code className="font-mono">192.168.1.0/24</code>, then restart the app. Remote endpoints
-      should use HTTPS; keys are stored encrypted and only sent to the configured host.
+      Private LAN, loopback and Docker endpoints are allowed by default; link-local metadata
+      stays blocked. <code className="font-mono">AI_ALLOWED_HOSTS</code> can restrict or extend
+      those ranges (environment changes require a restart). Remote endpoints should use HTTPS;
+      keys are stored encrypted and only sent to the configured host.
     </span>
   );
 }

@@ -584,7 +584,10 @@ async def reprocess_note(
     ):
         raise HTTPException(
             status_code=400,
-            detail="No AI provider is configured. Configure one in Settings → AI Providers first.",
+            detail=(
+                "No AI provider is configured. Ask an administrator to configure AI "
+                "in Administration."
+            ),
         )
     await db.execute(
         delete(ProcessingJob).where(

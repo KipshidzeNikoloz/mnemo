@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "../../lib/utils";
-import { AIProvidersTab } from "./AIProvidersTab";
+import { AIPreferencesTab } from "./AIPreferencesTab";
 import { DataTab } from "./DataTab";
 import { ProfileTab } from "./ProfileTab";
 import { SpacesTab } from "./SpacesTab";
@@ -20,7 +20,7 @@ import { TelegramTab } from "./TelegramTab";
 const TABS = [
   { id: "profile", label: "Profile", icon: <UserRound className="h-4 w-4" /> },
   { id: "data", label: "Data", icon: <HardDriveDownload className="h-4 w-4" /> },
-  { id: "ai", label: "AI Providers", icon: <Sparkles className="h-4 w-4" /> },
+  { id: "ai", label: "AI", icon: <Sparkles className="h-4 w-4" /> },
   { id: "tags", label: "Tags", icon: <Tags className="h-4 w-4" /> },
   { id: "telegram", label: "Telegram", icon: <Send className="h-4 w-4" /> },
   { id: "spaces", label: "Spaces", icon: <Users className="h-4 w-4" /> },
@@ -82,7 +82,7 @@ export function SettingsPage() {
       <div>
         {active === "profile" ? <ProfileTab /> : null}
         {active === "data" ? <DataTab /> : null}
-        {active === "ai" ? <AIProvidersTab /> : null}
+        {active === "ai" ? <AIPreferencesTab /> : null}
         {active === "tags" ? <TagsTab /> : null}
         {active === "telegram" ? <TelegramTab /> : null}
         {active === "spaces" ? <SpacesTab /> : null}
@@ -90,7 +90,8 @@ export function SettingsPage() {
 
       {active === "ai" ? (
         <p className="flex items-center gap-1 text-[11px] text-stone-400">
-          <Bot className="h-3.5 w-3.5" /> Keys are stored encrypted server-side and shown only masked.
+          <Bot className="h-3.5 w-3.5" /> Provider endpoints and keys are managed by an
+          administrator.
         </p>
       ) : null}
     </div>

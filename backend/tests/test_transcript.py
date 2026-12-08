@@ -3,7 +3,13 @@ import uuid
 
 from app.db.base import SessionLocal
 from app.db.models import Attachment, Note
-from tests.helpers import create_note, register, wav_bytes
+from tests.helpers import (
+    configure_ai_preferences,
+    configure_server_ai,
+    create_note,
+    register,
+    wav_bytes,
+)
 
 
 async def test_patch_transcript_and_sync_attachment(make_client):
@@ -100,19 +106,22 @@ async def test_auto_apply_keeps_transcript_separate_from_typed_body(make_client,
 
     client = await make_client()
     await register(client, "autotranscript@example.com", "autotranscript")
-    await client.put(
-        "/api/v1/settings/ai",
-        json={
-            "audio_provider": "openai_compatible_audio",
-            "audio_base_url": ai_server,
-            "audio_model": "mock-whisper",
-            "auto_transcribe": True,
-            "auto_title": False,
-            "auto_summary": False,
-            "auto_tags": False,
-            "review_mode": "auto_apply",
-        },
+    saved = await configure_server_ai(
+        client,
+        audio_provider="openai_compatible_audio",
+        audio_base_url=ai_server,
+        audio_model="mock-whisper",
     )
+    assert saved.status_code == 200, saved.text
+    saved = await configure_ai_preferences(
+        client,
+        auto_transcribe=True,
+        auto_title=False,
+        auto_summary=False,
+        auto_tags=False,
+        review_mode="auto_apply",
+    )
+    assert saved.status_code == 200, saved.text
     response = await create_note(
         client,
         {"body": "Typed context stays"},

@@ -18,6 +18,7 @@ from app.bot.runner import run_bot
 from app.config import get_settings
 from app.db.base import SessionLocal, engine
 from app.security.sessions import prune_expired_sessions_on_startup
+from app.services.server_ai_settings import load_server_ai_settings
 from app.worker.runner import reset_stuck_jobs, worker_loop
 
 _STATIC_CANDIDATES = (
@@ -126,6 +127,8 @@ def _check_media() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _warn_insecure_cookie_settings()
+    async with SessionLocal() as db:
+        await load_server_ai_settings(db)
     await reset_stuck_jobs()
     await prune_expired_sessions_on_startup()
     workers = max(1, settings.worker_concurrency)

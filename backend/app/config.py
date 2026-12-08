@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_SECRET = "dev-only-secret-change-me"
@@ -39,6 +39,11 @@ _WEAK_DATABASE_PASSWORDS = frozenset(
 )
 _MIN_SECRET_LENGTH = 32
 
+_DEFAULT_AI_ALLOWED_HOSTS = (
+    "localhost,127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,"
+    "::1/128,fc00::/7"
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -62,7 +67,7 @@ class Settings(BaseSettings):
     docs_enabled: bool = False
     log_level: str = "INFO"
     ai_http_timeout: float = 180.0
-    ai_allowed_hosts: str = ""
+    ai_allowed_hosts: str = _DEFAULT_AI_ALLOWED_HOSTS
     media_dir: str = "/data/media"
     telegram_bot_token: str = ""
     geocode_user_agent: str = "DailyJournalApp/1.0 (self-hosted)"
@@ -77,6 +82,9 @@ class Settings(BaseSettings):
     default_audio_base_url: str = ""
     default_audio_api_key: str = ""
     default_audio_model: str = ""
+    default_audio_language: str = ""
+    default_text_custom_headers: dict[str, str] = Field(default_factory=dict)
+    default_audio_custom_headers: dict[str, str] = Field(default_factory=dict)
 
     @field_validator(
         "environment",
