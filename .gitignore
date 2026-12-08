@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+__pycache__
+.pytest_cache
+*.pyc
+.venv
+*.tsbuildinfo
+playwright-report/
+test-results/
+.coverage
+coverage/
+ui-*.png
+ui-*.txt
+ui-*.headers
+ui-*.body
+.agent-contract.md

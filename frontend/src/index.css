@@ -1,0 +1,173 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-paper-light text-stone-800 antialiased dark:bg-paper-dark dark:text-stone-200;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    @apply bg-teal-200/70 text-stone-900 dark:bg-teal-700/60 dark:text-stone-50;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(168 162 158 / 0.7) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-stone-400/70 dark:bg-stone-600;
+  }
+  button,
+  [role="button"] {
+    @apply outline-none;
+  }
+  :focus-visible {
+    @apply ring-2 ring-teal-400/80 ring-offset-2 ring-offset-paper-light dark:ring-offset-paper-dark;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-stone-200/80 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900/70;
+  }
+  .input {
+    @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:placeholder-stone-400;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn min-h-11 bg-teal-700 text-white sm:min-h-10 hover:bg-teal-800 active:bg-teal-900 disabled:bg-stone-200 disabled:text-stone-600 disabled:opacity-100 disabled:hover:bg-stone-200 disabled:active:bg-stone-200 dark:bg-teal-700 dark:disabled:bg-stone-700 dark:disabled:text-stone-300 dark:disabled:hover:bg-stone-700 dark:disabled:active:bg-stone-700;
+  }
+  .btn-secondary {
+    @apply btn border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800;
+  }
+  .btn-ghost {
+    @apply btn text-stone-600 hover:bg-stone-200/60 dark:text-stone-300 dark:hover:bg-stone-800;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-xs {
+    @apply rounded-lg px-2 py-1 text-xs;
+  }
+  .chip {
+    @apply rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+  .nav-item {
+    @apply flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-stone-600 transition hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-50;
+  }
+  .nav-item-active {
+    @apply bg-teal-700/10 text-teal-800 dark:bg-teal-400/10 dark:text-teal-300;
+  }
+  .modal-backdrop {
+    @apply fixed inset-0 z-40 flex items-end justify-center bg-stone-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4;
+  }
+  .modal-panel {
+    @apply max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-stone-900 sm:max-w-2xl sm:rounded-2xl;
+  }
+  .prose-journal {
+    @apply max-w-none text-[15px] leading-relaxed;
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-theme-transition,
+  .no-theme-transition *,
+  .no-theme-transition *::before,
+  .no-theme-transition *::after {
+    transition: none !important;
+  }
+}
+
+/* Leaflet overrides keep the map calm in both themes. */
+.leaflet-container {
+  font-family: inherit;
+  background: #e7e5e4;
+  border-radius: 1rem;
+}
+.dark .leaflet-container {
+  background: #1c1917;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem;
+}
+
+.dark .journal-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+}
+.dark .journal-map .leaflet-container {
+  background: #0b0f14;
+}
+
+/* Leaflet chrome follows the dark surface palette; tiles stay inverted below. */
+.dark .journal-map .leaflet-bar a,
+.dark .journal-map .leaflet-control-zoom a {
+  border-bottom-color: #44403c;
+  background: rgba(41, 37, 36, 0.95);
+  color: #e7e5e4;
+}
+.dark .journal-map .leaflet-bar a:hover,
+.dark .journal-map .leaflet-bar a:focus-visible,
+.dark .journal-map .leaflet-control-zoom a:hover,
+.dark .journal-map .leaflet-control-zoom a:focus-visible {
+  background: #57534e;
+  color: #f5f5f4;
+}
+.dark .journal-map .leaflet-control-attribution {
+  background: rgba(28, 25, 23, 0.88);
+  color: #d6d3d1;
+}
+.dark .journal-map .leaflet-control-attribution a {
+  color: #5eead4;
+}
+.dark .journal-map .leaflet-control-layers {
+  border: 1px solid #44403c;
+  background: rgba(28, 25, 23, 0.95);
+  color: #e7e5e4;
+}
+.dark .journal-map .leaflet-control-layers label {
+  color: #e7e5e4;
+}
+
+/* Modern engines tint the native indicator from color-scheme; invert only as fallback. */
+@supports not (color-scheme: dark) {
+  .dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+  }
+}

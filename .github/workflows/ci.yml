@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: journal
+          POSTGRES_PASSWORD: journal
+          POSTGRES_DB: journal
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U journal -d journal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Run backend tests
+        env:
+          TEST_DATABASE_URL: postgresql://journal:journal@localhost:55432/journal
+        run: uv run pytest
+
+  frontend:
+    name: Frontend build and unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check and build
+        run: npm run build
+      - name: Run unit tests
+        run: npm run test:run
+
+  e2e:
+    name: Playwright smoke
+    # Opt in per repository with a RUN_E2E repository variable; the stack must
+    # boot through docker compose, which is slow and not needed for every push.
+    if: vars.RUN_E2E == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack
+        env:
+          APP_PORT: "18080"
+          APP_SECRET_KEY: ci-secret-key-not-for-production
+          DATABASE_URL: postgresql://journal:ci-password@postgres:5432/journal
+          POSTGRES_PASSWORD: ci-password
+          COOKIE_SECURE: "false"
+          ENVIRONMENT: development
+        run: docker compose up -d --build
+      - name: Wait for the API
+        run: |
+          for _ in $(seq 1 90); do
+            if curl -fsS http://localhost:18080/api/v1/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright smoke tests
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:18080
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+        run: npm run test:e2e
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

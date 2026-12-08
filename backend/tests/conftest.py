@@ -1,0 +1,92 @@
+import asyncio
+import os
+import tempfile
+
+os.environ.setdefault("TESTING", "1")
+os.environ.setdefault(
+    "DATABASE_URL",
+    os.environ.get("TEST_DATABASE_URL", "postgresql://journal:journal@localhost:55432/journal"),
+)
+os.environ.setdefault("APP_SECRET_KEY", "test-secret-key")
+os.environ.setdefault("MEDIA_DIR", tempfile.mkdtemp(prefix="journal-media-"))
+os.environ.setdefault("ALLOW_REGISTRATION", "true")
+os.environ.setdefault("ENVIRONMENT", "development")
+os.environ.setdefault("AI_ALLOWED_HOSTS", "127.0.0.1,localhost")
+os.environ.setdefault("AUTH_RATE_LIMIT_PER_MINUTE", "0")
+
+import httpx
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+
+from app.db.base import Base, SessionLocal, engine
+from app.main import app
+from tests.mock_ai import state as mock_state
+from tests.mock_ai import start as start_mock_ai
+
+TRUNCATE = (
+    "TRUNCATE users, spaces, sessions, notes, note_date_refs, tags, note_tags, "
+    "comments, attachments, processing_jobs, app_settings RESTART IDENTITY CASCADE"
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _schema():
+    async def create():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+            await conn.run_sync(Base.metadata.create_all)
+        await engine.dispose()
+
+    asyncio.run(create())
+    yield
+    asyncio.run(engine.dispose())
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _clean():
+    async with engine.begin() as conn:
+        await conn.execute(text(TRUNCATE))
+    yield
+
+
+@pytest.fixture(scope="session")
+def ai_server():
+    server = start_mock_ai()
+    port = server.server_address[1]
+    yield f"http://127.0.0.1:{port}/v1"
+    server.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def _reset_mock():
+    mock_state.reset()
+    yield
+
+
+@pytest_asyncio.fixture
+async def client():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+
+@pytest_asyncio.fixture
+async def make_client():
+    transport = httpx.ASGITransport(app=app)
+    clients: list[httpx.AsyncClient] = []
+
+    async def factory() -> httpx.AsyncClient:
+        c = httpx.AsyncClient(transport=transport, base_url="http://test")
+        clients.append(c)
+        return c
+
+    yield factory
+    for c in clients:
+        await c.aclose()
+
+
+@pytest_asyncio.fixture
+async def db():
+    async with SessionLocal() as session:
+        yield session

@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/.venv
+.env
+.git
+ui*.png
+ui-*.txt
+ui-*.headers
+ui-*.body
+.agent-contract.md
