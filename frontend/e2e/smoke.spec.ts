@@ -47,7 +47,7 @@ test("registers a fresh user and exercises the core journal flow", async ({ page
 
   await trashedCard.getByRole("button", { name: "Restore" }).click();
   await expect(trashedCard).toHaveCount(0);
-  await page.getByRole("link", { name: "Back to notes" }).click();
+  await page.getByRole("link", { name: "Back to notes" }).first().click();
   await expect(
     page.locator('article[id^="note-"]').filter({ hasText: body }),
   ).toBeVisible();
