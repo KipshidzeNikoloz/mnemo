@@ -28,11 +28,13 @@ test("registers a fresh user and exercises the core journal flow", async ({ page
   await page.getByRole("button", { name: "Post" }).click();
 
   const noteCard = page.locator('article[id^="note-"]').filter({ hasText: body });
-  await expect(noteCard.getByRole("link", { name: title })).toBeVisible();
+  await expect(noteCard.getByRole("link", { name: title, exact: true })).toBeVisible();
 
   await page.reload();
   const persistedCard = page.locator('article[id^="note-"]').filter({ hasText: body });
-  await expect(persistedCard.getByRole("link", { name: title })).toBeVisible();
+  await expect(
+    persistedCard.getByRole("link", { name: title, exact: true }),
+  ).toBeVisible();
 
   await persistedCard.getByRole("button", { name: "Note actions" }).click();
   await persistedCard.getByRole("menuitem", { name: "Move to Trash" }).click();
