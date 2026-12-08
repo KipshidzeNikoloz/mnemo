@@ -92,7 +92,7 @@ jobs:
       - name: Write ephemeral stack configuration
         run: |
           DB_PASSWORD="$(openssl rand -hex 24)"
-          APP_SECRET_KEY="$(openssl rand -base64 32)"
+          APP_SECRET_KEY="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n')"
           {
             echo "ENVIRONMENT=development"
             echo "APP_PORT=18080"
