@@ -32,6 +32,7 @@ later signups follow `ALLOW_REGISTRATION` or require an invite. The app port is 
 - Every setting and default: [Configuration](docs/configuration.md).
 - TLS, Caddy and Traefik: [Reverse proxy](docs/reverse-proxy.md).
 - Providers, Ollama and Whisper: [Local AI](docs/local-ai.md).
+- Symptom-first troubleshooting: [Runbook](docs/runbook.md).
 
 `docker compose down` stops the stack; adding `-v` also removes the database and media
 volumes.
@@ -47,10 +48,15 @@ volumes.
 | `COOKIE_SECURE` | `true` behind HTTPS; `false` only for local HTTP. |
 | `ALLOW_REGISTRATION` | `false` closes public signup after the first account; invites still work. |
 
-Other settings cover port binding (`APP_BIND`, `APP_PORT`), upload limits, storage quota, rate
-limiting, worker concurrency, forwarded-proxy trust, API docs, logging, geocoding, resource
-limits and server-wide AI/Telegram fallbacks — see [Configuration](docs/configuration.md) for
-the complete table. API documentation stays disabled unless `DOCS_ENABLED=true`.
+Other settings cover port binding (`APP_BIND`, `APP_PORT`), the container user (`PUID`,
+`PGID`), upload limits, storage quota, rate limiting, worker concurrency, forwarded-proxy trust,
+API docs, logging, geocoding, resource limits and server-wide AI/Telegram fallbacks — see
+[Configuration](docs/configuration.md) for the complete table. API documentation stays disabled
+unless `DOCS_ENABLED=true`.
+
+The app runs as a non-root user (`10001:10001` unless `PUID`/`PGID` override it), so the directory
+mounted at `/data/media` must be writable by that uid/gid. For a host bind mount that means a
+`chown -R` on the host path; see [container user and file ownership](docs/configuration.md#container-user-and-file-ownership).
 
 ## Features
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -115,18 +116,55 @@ async def _check_database() -> None:
         await db.execute(text("SELECT 1"))
 
 
+def _describe_dir(path: Path) -> str:
+    """Owner and mode of the media root, so the log names the actual fix."""
+    try:
+        status = path.stat()
+    except OSError:
+        return "ownership unknown"
+    return f"owned by uid={status.st_uid} gid={status.st_gid} mode={status.st_mode & 0o777:o}"
+
+
+_ID_GETTERS = ("geteuid", "getegid")
+
+
+def _describe_process() -> str:
+    """Effective uid/gid; unmapped on platforms that have no such concept (Windows dev)."""
+    getters = [getattr(os, name, None) for name in _ID_GETTERS]
+    if getters[0] is None or getters[1] is None:
+        return "running as an unmapped user"
+    return f"running as uid={getters[0]()} gid={getters[1]()}"
+
+
 def _check_media() -> None:
     root = Path(settings.media_dir)
     if not root.is_dir():
         raise OSError(f"Media directory {root} does not exist")
-    with tempfile.NamedTemporaryFile(prefix=".health-", dir=root, delete=True) as handle:
-        handle.write(b"ok")
-        handle.flush()
+    try:
+        with tempfile.NamedTemporaryFile(prefix=".health-", dir=root, delete=True) as handle:
+            handle.write(b"ok")
+            handle.flush()
+    except OSError as exc:
+        raise OSError(
+            f"{exc}: {root} is not writable by this process "
+            f"({_describe_process()}; directory {_describe_dir(root)}). "
+            "Set PUID/PGID to the uid/gid that owns the mounted directory, or chown the "
+            "directory to the container user."
+        ) from exc
+
+
+async def _check_media_at_startup() -> None:
+    """Surface an unwritable media mount at boot instead of on the first upload."""
+    try:
+        await asyncio.to_thread(_check_media)
+    except OSError as exc:
+        logger.error("Media storage is not writable: %s", exc)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _warn_insecure_cookie_settings()
+    await _check_media_at_startup()
     async with SessionLocal() as db:
         await load_server_ai_settings(db)
     await reset_stuck_jobs()
