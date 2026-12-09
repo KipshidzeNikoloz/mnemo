@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22.12.0-alpine AS frontend
+FROM node:22.23.4-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
