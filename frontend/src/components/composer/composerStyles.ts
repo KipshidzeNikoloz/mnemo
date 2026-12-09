@@ -1,0 +1,66 @@
+/** Turns a bordered picker trigger into a quiet icon + label control. */
+export const QUIET_TRIGGER = [
+  "[&>div>button:first-child]:!min-h-0",
+  "[&>div>button:first-child]:!min-w-0",
+  "[&>div>button:first-child]:!rounded-md",
+  "[&>div>button:first-child]:!border-0",
+  "[&>div>button:first-child]:!bg-transparent",
+  "[&>div>button:first-child]:!px-1.5",
+  "[&>div>button:first-child]:!py-1",
+  "[&>div>button:first-child]:!gap-1.5",
+  "[&>div>button:first-child]:!text-xs",
+  "[&>div>button:first-child]:!font-normal",
+  "[&>div>button:first-child]:!text-quiet",
+  "[&>div>button:first-child]:!shadow-none",
+  "[&>div>button[aria-expanded='true']]:!text-[var(--accent-mint-text)]",
+].join(" ");
+
+export const QUIET_ATTACH = [
+  "[&>div>button:first-of-type]:!min-h-0",
+  "[&>div>button:first-of-type]:!min-w-0",
+  "[&>div>button:first-of-type]:!rounded-md",
+  "[&>div>button:first-of-type]:!border-0",
+  "[&>div>button:first-of-type]:!bg-transparent",
+  "[&>div>button:first-of-type]:!px-1.5",
+  "[&>div>button:first-of-type]:!py-1",
+  "[&>div>button:first-of-type]:!gap-1.5",
+  "[&>div>button:first-of-type]:!text-xs",
+  "[&>div>button:first-of-type]:!font-normal",
+  "[&>div>button:first-of-type]:!text-quiet",
+  "[&>div>button:first-of-type]:!shadow-none",
+].join(" ");
+
+export const QUIET_LOCATION = [
+  "[&>div]:!min-w-0",
+  "[&>div>div:first-child]:!min-w-0",
+  "[&>div>div:first-child]:!max-w-full",
+  "[&>div>div:first-child>button:first-child]:!min-h-0",
+  "[&>div>div:first-child>button:first-child]:!min-w-0",
+  "[&>div>div:first-child>button:first-child]:!w-full",
+  "[&>div>div:first-child>button:first-child]:!max-w-full",
+  "[&>div>div:first-child>button:first-child]:!rounded-md",
+  "[&>div>div:first-child>button:first-child]:!border-0",
+  "[&>div>div:first-child>button:first-child]:!bg-transparent",
+  "[&>div>div:first-child>button:first-child]:!px-1.5",
+  "[&>div>div:first-child>button:first-child]:!py-1",
+  "[&>div>div:first-child>button:first-child]:!gap-1.5",
+  "[&>div>div:first-child>button:first-child]:!text-xs",
+  "[&>div>div:first-child>button:first-child]:!font-normal",
+  "[&>div>div:first-child>button:first-child]:!text-quiet",
+  "[&>div>div:first-child>button:first-child]:!shadow-none",
+  "[&>div>div:first-child>button:first-child>span:first-of-type]:!min-w-0",
+  "[&>div>div:first-child>button:first-child>span:first-of-type]:!truncate",
+  "[&>div>div:first-child>button:nth-child(2)]:!min-h-0",
+  "[&>div>div:first-child>button:nth-child(2)]:!min-w-0",
+  "[&>div>div:first-child>button:nth-child(2)]:!p-0.5",
+  "[&>div>div:first-child>button:first-child>span:nth-child(3)]:!bg-[var(--accent-mint-soft)]",
+  "[&>div>div:first-child>button:first-child>span:nth-child(3)]:!px-1.5",
+  "[&>div>div:first-child>button:first-child>span:nth-child(3)]:!text-[var(--accent-mint-text)]",
+  "[&>div>div:first-child>button:first-child>span:nth-child(3)]:!tracking-[0.14em]",
+].join(" ");
+
+export const QUIET_MOOD = [
+  QUIET_TRIGGER,
+  "[&>div>div]:!left-auto",
+  "[&>div>div]:!right-0",
+].join(" ");

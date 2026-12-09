@@ -50,6 +50,15 @@ export function formatTime(iso: string): string {
   });
 }
 
+/** Numeric day/month/year for compact card metadata. */
+export function formatNumericEntryDate(value: string): string {
+  const date = parseISODate(value);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
 /** Local date and time for an ISO timestamp; invalid input reads "Unknown". */
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);

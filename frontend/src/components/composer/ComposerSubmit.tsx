@@ -1,75 +1,89 @@
 import { Send, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
+import { cn } from "../../lib/utils";
 
-interface ComposerSubmitProps {
+interface ComposerStatusProps {
   autoProcessChecked: boolean;
   onAutoProcessChange: (checked: boolean) => void;
   aiUnconfigured: boolean;
   disabled: boolean;
   charCount: number;
-  pending: boolean;
-  canPost: boolean;
-  onSubmit: () => void;
 }
 
-export function ComposerSubmit({
+export function ComposerStatus({
   autoProcessChecked,
   onAutoProcessChange,
   aiUnconfigured,
   disabled,
   charCount,
-  pending,
-  canPost,
-  onSubmit,
-}: ComposerSubmitProps) {
+}: ComposerStatusProps) {
   return (
     <div
-      className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-stone-100 pt-2 dark:border-stone-800 sm:mt-2.5 sm:pt-2.5"
+      className="flex min-w-0 items-center justify-center gap-x-2 whitespace-nowrap text-xs text-quiet"
       role="group"
       aria-label="Posting options"
     >
-      <label
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-2 text-xs font-medium text-stone-600 transition hover:text-teal-700 sm:min-h-9 dark:text-stone-300 dark:hover:text-teal-300"
-        title="Queue summary, tags and transcription after posting"
-      >
-        <input
-          type="checkbox"
-          checked={autoProcessChecked}
-          onChange={(event) => onAutoProcessChange(event.target.checked)}
-          disabled={disabled || aiUnconfigured}
-          className="h-4 w-4 shrink-0 accent-teal-600 rounded border-stone-300 text-teal-600 focus:ring-teal-500"
-        />
-        <Sparkles className="h-4 w-4" />
-        <span>Queue AI processing</span>
-      </label>
       {aiUnconfigured ? (
-        <Link
-          to="/settings?tab=ai"
-          className="text-xs text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-teal-700 dark:text-stone-300 dark:decoration-stone-600"
-        >
-          No AI provider configured — set up in Settings
-        </Link>
-      ) : null}
-      {charCount ? (
-        <span className="inline-flex items-center gap-2">
-          <span className="h-4 w-px bg-stone-200 dark:bg-stone-700" aria-hidden="true" />
-          <span
-            className="text-xs tabular-nums text-stone-600 dark:text-stone-300"
-            aria-label={`${charCount} characters`}
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <span className="truncate">AI processing is off.</span>
+          <span aria-hidden="true">·</span>
+          <Link
+            to="/settings?tab=ai"
+            aria-label="Set up a provider in Settings"
+            title="Set up a provider in Settings"
+            className="shrink-0 underline decoration-stone-400 underline-offset-2 transition hover:text-[var(--accent-mint-text)] dark:decoration-stone-600"
           >
-            {charCount} chars
-          </span>
+            Set up a provider
+          </Link>
+        </span>
+      ) : (
+        <label
+          className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-quiet transition hover:text-stone-200 dark:hover:text-stone-100"
+          title="Queue summary, tags and transcription after posting"
+        >
+          <input
+            type="checkbox"
+            checked={autoProcessChecked}
+            onChange={(event) => onAutoProcessChange(event.target.checked)}
+            disabled={disabled || aiUnconfigured}
+            className="h-4 w-4 shrink-0 rounded border-stone-300 accent-[var(--accent-mint)]"
+          />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-mint-text)]" />
+          <span className="truncate">Queue AI processing</span>
+        </label>
+      )}
+      {charCount ? (
+        <span
+          className="shrink-0 text-[11px] tabular-nums text-quiet"
+          aria-label={`${charCount} characters`}
+        >
+          {charCount} chars
         </span>
       ) : null}
-      <button
-        type="button"
-        className="btn-primary inline-flex min-h-11 min-w-[104px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-semibold sm:min-h-10"
-        onClick={onSubmit}
-        disabled={!canPost}
-      >
-        <Send className="h-4 w-4" />
-        {pending ? "Posting…" : "Post"}
-      </button>
     </div>
+  );
+}
+
+interface ComposerPostProps {
+  pending: boolean;
+  canPost: boolean;
+  onSubmit: () => void;
+  className?: string;
+}
+
+export function ComposerPost({ pending, canPost, onSubmit, className }: ComposerPostProps) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex min-h-11 min-w-[104px] shrink-0 items-center justify-center gap-2 rounded-full border border-quiet bg-stone-100 px-5 text-xs font-semibold text-stone-500 shadow-none transition hover:text-stone-800 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 dark:bg-white/[0.06] dark:text-stone-300 dark:hover:bg-white/[0.1] dark:hover:text-stone-100",
+        className,
+      )}
+      onClick={onSubmit}
+      disabled={!canPost}
+    >
+      <Send className="h-4 w-4" />
+      {pending ? "Posting…" : "Post"}
+    </button>
   );
 }

@@ -1,33 +1,17 @@
 import { useRef, useState } from "react";
 import { CalendarDays, Lightbulb, X } from "lucide-react";
-import type { TagOut } from "../../api/types";
 import { cn, formatDate, todayISO } from "../../lib/utils";
-import { MoodMenu } from "./MoodMenu";
+import { QUIET_TRIGGER } from "./composerStyles";
 import { TemplateMenu } from "./TemplateMenu";
 import type { ComposerTemplate } from "./templates";
 
-interface ComposerAidsProps {
-  open: boolean;
-  disabled: boolean;
-  entryDate: string | null;
-  onEntryDateChange: (value: string | null) => void;
-  tags: TagOut[];
-  onTagsChange: (tags: TagOut[]) => void;
-  onTemplate: (template: ComposerTemplate) => void;
-  onPrompt: () => void;
-  promptFlash: boolean;
-  currentPrompt: string;
-}
-
-function EntryDateChip({
-  value,
-  onChange,
-  disabled,
-}: {
+interface EntryDateChipProps {
   value: string | null;
   onChange: (value: string | null) => void;
   disabled: boolean;
-}) {
+}
+
+export function EntryDateChip({ value, onChange, disabled }: EntryDateChipProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const openPicker = () => {
@@ -46,14 +30,7 @@ function EntryDateChip({
   };
 
   return (
-    <span
-      className={cn(
-        "relative inline-flex min-h-11 items-center overflow-hidden rounded-full border text-xs font-medium transition sm:min-h-9",
-        value
-          ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
-          : "border-stone-200 bg-white text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-      )}
-    >
+    <span className="relative inline-flex min-h-0 items-center gap-1.5 text-xs text-quiet">
       <input
         ref={inputRef}
         type="date"
@@ -62,25 +39,30 @@ function EntryDateChip({
         disabled={disabled}
         aria-label="Entry date"
         tabIndex={-1}
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+        className="pointer-events-none absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
       <button
         type="button"
         onClick={openPicker}
         disabled={disabled}
-        className="inline-flex min-h-11 items-center gap-1.5 px-2.5 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 dark:hover:bg-stone-800"
+        className="inline-flex min-h-0 items-center gap-1.5 whitespace-nowrap py-0.5 transition hover:text-stone-200 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-stone-100"
         title={value ? `Entry date: ${value} (filed under this day)` : "Entry date defaults to today"}
         aria-label={value ? `Entry date ${value}` : "Entry date, today"}
       >
-        <CalendarDays className="h-4 w-4 text-stone-400" />
+        <CalendarDays className="h-3.5 w-3.5 opacity-70" />
         <span>{value ? formatDate(value) : "Today"}</span>
+        {value ? null : (
+          <span className="hidden font-serif text-[11px] text-stone-500 sm:inline dark:text-stone-400">
+            {formatDate(todayISO())}
+          </span>
+        )}
       </button>
       {value ? (
         <button
           type="button"
           onClick={() => onChange(null)}
           disabled={disabled}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center border-l border-stone-200 px-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 sm:min-w-8 dark:border-stone-700 dark:hover:bg-stone-800"
+          className="inline-flex min-h-0 min-w-0 items-center justify-center p-0.5 text-stone-500 transition hover:text-[var(--accent-coral-text)] disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Reset entry date to today"
           title="Reset to today"
         >
@@ -91,35 +73,35 @@ function EntryDateChip({
   );
 }
 
+interface ComposerAidsProps {
+  disabled: boolean;
+  onTemplate: (template: ComposerTemplate) => void;
+  onPrompt: () => void;
+  promptFlash: boolean;
+  currentPrompt: string;
+}
+
 export function ComposerAids({
-  open,
   disabled,
-  entryDate,
-  onEntryDateChange,
-  tags,
-  onTagsChange,
   onTemplate,
   onPrompt,
   promptFlash,
   currentPrompt,
 }: ComposerAidsProps) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [moodOpen, setMoodOpen] = useState(false);
 
   return (
     <div
-      id="journaling-aids"
-      className={cn("flex-wrap items-center gap-2", open ? "flex" : "hidden sm:flex")}
+      className={cn(
+        "flex flex-wrap items-center gap-x-1 gap-y-1",
+        QUIET_TRIGGER,
+      )}
       role="group"
       aria-label="Journaling aids"
     >
-      <EntryDateChip value={entryDate} onChange={onEntryDateChange} disabled={disabled} />
       <TemplateMenu
         open={templatesOpen}
-        onOpenChange={(next) => {
-          setTemplatesOpen(next);
-          if (next) setMoodOpen(false);
-        }}
+        onOpenChange={setTemplatesOpen}
         onSelect={onTemplate}
         disabled={disabled}
       />
@@ -128,26 +110,16 @@ export function ComposerAids({
         onClick={onPrompt}
         disabled={disabled}
         className={cn(
-          "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9",
+          "inline-flex min-h-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-normal transition disabled:cursor-not-allowed disabled:opacity-50",
           promptFlash
-            ? "border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
-            : "border-stone-200 bg-white text-stone-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-teal-700 dark:hover:bg-teal-900/20 dark:hover:text-teal-300",
+            ? "text-[var(--accent-mint-text)]"
+            : "text-quiet hover:text-stone-200 dark:hover:text-stone-100",
         )}
         title={`Insert prompt: ${currentPrompt}`}
       >
         <Lightbulb className="h-4 w-4" />
         Prompt
       </button>
-      <MoodMenu
-        open={moodOpen}
-        onOpenChange={(next) => {
-          setMoodOpen(next);
-          if (next) setTemplatesOpen(false);
-        }}
-        tags={tags}
-        onTagsChange={onTagsChange}
-        disabled={disabled}
-      />
     </div>
   );
 }

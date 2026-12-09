@@ -15,6 +15,10 @@ const NOTE_HREF = "journal-note:";
 const NOTE_ID = /^[0-9a-zA-Z-]+$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
+/** Quiet, inline pills for the app's two journal links. */
+const JOURNAL_PILL =
+  "mx-0.5 inline-flex items-center gap-1 rounded-md border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 align-baseline text-[12px] font-medium leading-none text-emerald-700 no-underline transition hover:bg-emerald-400/20 dark:border-emerald-300/20 dark:text-emerald-300 dark:hover:bg-emerald-300/15";
+
 /** Allow the app's journal pseudo-schemes, defer everything else to react-markdown. */
 function sanitizeUrl(url: string): string {
   const value = url.trim();
@@ -81,8 +85,8 @@ export function MarkdownBody({
   return (
     <div
       className={cn(
-        "prose-journal prose prose-stone max-w-none break-words dark:prose-invert prose-p:my-2 prose-a:text-teal-700 dark:prose-a:text-teal-400 prose-pre:rounded-xl prose-pre:bg-stone-900 prose-img:rounded-xl",
-        compact ? "prose-sm text-stone-600 dark:text-stone-300" : "",
+        "reading-serif prose-journal prose prose-stone max-w-none break-words font-serif text-[16px] leading-[1.65] text-stone-700 prose-p:my-1.5 prose-a:text-emerald-700 prose-pre:rounded-xl prose-pre:bg-[#0b0d0e] prose-img:rounded-lg dark:prose-invert dark:text-stone-300 dark:prose-strong:text-stone-100 dark:prose-a:text-emerald-300",
+        compact ? "prose-sm text-[13px] leading-[1.6] text-stone-500 dark:text-stone-400" : "",
         className,
       )}
     >
@@ -98,10 +102,10 @@ export function MarkdownBody({
               return (
                 <Link
                   to={`/calendar?date=${date}`}
-                  className="mx-0.5 inline-flex items-center gap-1 rounded-full border border-teal-300/70 bg-teal-50 px-2 py-0.5 text-[12px] font-medium text-teal-800 no-underline transition hover:bg-teal-100 dark:border-teal-700/60 dark:bg-teal-900/30 dark:text-teal-300 dark:hover:bg-teal-900/50"
+                  className={JOURNAL_PILL}
                   title={label ? `Entry date: ${date} (${label})` : `Entry date: ${date}`}
                 >
-                  <CalendarDays className="h-3 w-3" />
+                  <CalendarDays className="h-3 w-3 shrink-0" />
                   {children}
                 </Link>
               );
@@ -112,10 +116,10 @@ export function MarkdownBody({
               return (
                 <Link
                   to={`/notes/${noteId}`}
-                  className="mx-0.5 inline-flex items-center gap-1 rounded-full border border-teal-300/70 bg-teal-50 px-2 py-0.5 text-[12px] font-medium text-teal-800 no-underline transition hover:bg-teal-100 dark:border-teal-700/60 dark:bg-teal-900/30 dark:text-teal-300 dark:hover:bg-teal-900/50"
+                  className={JOURNAL_PILL}
                   title="Jump to linked note"
                 >
-                  <Link2 className="h-3 w-3" />
+                  <Link2 className="h-3 w-3 shrink-0" />
                   {children}
                 </Link>
               );

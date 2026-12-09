@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { ChevronDown, Sparkles } from "lucide-react";
 import { useAISettings, useCreateNote } from "../../api/queries";
 import type { NoteCreateInput, NoteOut } from "../../api/types";
 import { cn, errorMessage, todayISO } from "../../lib/utils";
+import { TagChip } from "../ui/TagChip";
+import { AudioRecorder } from "./AudioRecorder";
 import { ComposerAids } from "./ComposerAids";
 import { ComposerHints } from "./ComposerHints";
-import { ComposerSubmit } from "./ComposerSubmit";
+import { ComposerMeta } from "./ComposerMeta";
+import { ComposerPost, ComposerStatus } from "./ComposerSubmit";
 import { ComposerTools } from "./ComposerTools";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { NoteLinkPicker } from "./NoteLinkPicker";
 import { RecordedClip } from "./RecordedClip";
-import { TagChip } from "../ui/TagChip";
 import { WRITING_PROMPTS } from "./templates";
 import { useComposerDraft } from "./useComposerDraft";
 import { useMarkdownShortcuts } from "./useMarkdownShortcuts";
@@ -46,7 +47,7 @@ export function Composer({ spaceId, initialEntryDate, initialTag, onPosted }: Co
   } = useComposerDraft({ spaceId, initialEntryDate, initialTag });
 
   const [dragging, setDragging] = useState(false);
-  const [aidsOpen, setAidsOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [linkAt, setLinkAt] = useState<{ start: number; end: number } | null>(null);
   const [promptIndex, setPromptIndex] = useState(0);
@@ -65,7 +66,7 @@ export function Composer({ spaceId, initialEntryDate, initialTag, onPosted }: Co
     const element = textareaRef.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, 360)}px`;
+    element.style.height = `${Math.min(element.scrollHeight, 480)}px`;
   }, [body]);
 
   useEffect(() => {
@@ -187,11 +188,20 @@ export function Composer({ spaceId, initialEntryDate, initialTag, onPosted }: Co
     addFiles(Array.from(event.dataTransfer.files));
   };
 
+  const postButton = (
+    <ComposerPost
+      pending={createNote.isPending}
+      canPost={canPost}
+      onSubmit={submit}
+      className={recording ? "min-w-[88px] px-4" : undefined}
+    />
+  );
+
   return (
     <div
       className={cn(
-        "card overflow-visible p-3 transition sm:p-4",
-        dragging ? "ring-2 ring-teal-500/50" : "",
+        "card relative mb-4 overflow-visible rounded-3xl p-5 sm:p-8",
+        dragging ? "ring-2 ring-[var(--accent-mint)]" : "",
       )}
       onDragOver={(event) => {
         event.preventDefault();
@@ -200,127 +210,153 @@ export function Composer({ spaceId, initialEntryDate, initialTag, onPosted }: Co
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      {spaceId ? null : (
-        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-stone-400 sm:mb-2">
-          <Sparkles className="h-3 w-3" /> Personal journal
-        </div>
-      )}
-
-      <input
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        placeholder="Title (optional)"
-        className="mb-1.5 min-h-11 w-full border-0 bg-transparent p-0 text-lg font-semibold text-stone-900 placeholder-stone-500 outline-none focus:ring-0 sm:mb-2 sm:min-h-0 dark:text-stone-100 dark:placeholder-stone-400"
-        maxLength={200}
+      <ComposerMeta
+        spaceId={spaceId}
+        location={location}
+        onLocationChange={setLocation}
+        entryDate={entryDate}
+        onEntryDateChange={setEntryDate}
+        tags={tags}
+        onTagsChange={setTags}
+        disabled={createNote.isPending}
       />
 
-      <MarkdownToolbar onAction={applyFormat} disabled={createNote.isPending} />
+      <div className="pt-6 sm:pt-8">
+        <input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Title (optional)"
+          className="w-full min-w-0 border-0 bg-transparent p-0 font-serif text-[28px] leading-[1.2] text-stone-900 placeholder-stone-400 outline-none focus:ring-0 sm:text-[32px] dark:text-stone-100 dark:placeholder-stone-500"
+          maxLength={200}
+          aria-label="Title"
+        />
 
-      <textarea
-        ref={textareaRef}
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        placeholder="What happened today? Use #tag to organise, or /date to reference another date."
-        rows={3}
-        className="w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-relaxed text-stone-800 placeholder-stone-500 outline-none focus:ring-0 dark:text-stone-200 dark:placeholder-stone-400"
-      />
+        <textarea
+          ref={textareaRef}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          placeholder="What happened today? Use #tag to organise, or /date to reference another date."
+          rows={4}
+          aria-label="Journal entry"
+          className="reading-serif mt-4 min-h-[220px] w-full min-w-0 resize-none border-0 bg-transparent p-0 text-[17px] text-stone-800 placeholder-stone-400 outline-none focus:ring-0 sm:min-h-[320px] sm:text-[18px] dark:text-stone-200 dark:placeholder-stone-500"
+        />
 
-      <ComposerHints />
+        {tags.length ? (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <TagChip
+                key={tag.id}
+                tag={tag}
+                size="sm"
+                onRemove={() => setTags(tags.filter((item) => item.id !== tag.id))}
+              />
+            ))}
+          </div>
+        ) : null}
 
-      {tags.length ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
-            <TagChip
-              key={tag.id}
-              tag={tag}
-              size="sm"
-              onRemove={() => setTags(tags.filter((item) => item.id !== tag.id))}
-            />
-          ))}
-        </div>
-      ) : null}
+        {recordedFiles.length ? (
+          <div className="mt-4 space-y-2">
+            {recordedFiles.map((file, index) => (
+              <RecordedClip
+                key={`${file.name}-${index}`}
+                file={file}
+                disabled={createNote.isPending}
+                onRemove={() =>
+                  setRecordedFiles((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+              />
+            ))}
+          </div>
+        ) : null}
 
-      {recordedFiles.length ? (
-        <div className="mt-2 space-y-1.5 rounded-xl bg-stone-50 p-2 dark:bg-stone-800/50">
-          {recordedFiles.map((file, index) => (
-            <RecordedClip
-              key={`${file.name}-${index}`}
-              file={file}
-              disabled={createNote.isPending}
-              onRemove={() =>
-                setRecordedFiles((current) =>
-                  current.filter((_, itemIndex) => itemIndex !== index),
-                )
-              }
-            />
-          ))}
-        </div>
-      ) : null}
+        {dragging ? (
+          <div className="mt-4 rounded-xl border border-dashed border-[var(--accent-mint)] bg-[var(--accent-mint-soft)] p-3 text-center text-xs font-medium text-[var(--accent-mint-text)]">
+            Drop files to attach
+          </div>
+        ) : null}
 
-      {dragging ? (
-        <div className="mt-2 rounded-xl border-2 border-dashed border-teal-400 bg-teal-50/50 p-3 text-center text-xs font-medium text-teal-700 dark:bg-teal-900/20 dark:text-teal-300">
-          Drop files to attach
-        </div>
-      ) : null}
+        {error ? (
+          <p
+            className="mt-4 rounded-lg bg-[var(--accent-coral-soft)] px-3 py-2 text-xs text-[var(--accent-coral-text)]"
+            role="alert"
+          >
+            {error}
+          </p>
+        ) : null}
+      </div>
 
-      {error ? (
-        <p className="mt-2 rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="mt-2 border-t border-stone-100 pt-2 dark:border-stone-800 sm:mt-3 sm:pt-3">
-        <button
-          type="button"
-          onClick={() => setAidsOpen((value) => !value)}
-          className="btn-ghost mb-0.5 inline-flex min-h-11 items-center gap-1 px-0 text-xs font-medium sm:hidden"
-          aria-expanded={aidsOpen}
-          aria-controls="journaling-aids"
-        >
-          <ChevronDown
-            className={cn("h-3.5 w-3.5 text-stone-400 transition-transform", aidsOpen && "rotate-180")}
-          />
-          More tools
-        </button>
-        <ComposerAids
-          open={aidsOpen}
+      <div className="mt-4">
+        <MarkdownToolbar
+          onAction={applyFormat}
           disabled={createNote.isPending}
-          entryDate={entryDate}
-          onEntryDateChange={setEntryDate}
-          tags={tags}
-          onTagsChange={setTags}
+          trailing={<ComposerHints />}
+        />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <ComposerAids
+          disabled={createNote.isPending}
           onTemplate={(template) => insertSnippet(template.body)}
           onPrompt={insertPrompt}
           promptFlash={Boolean(promptFlash)}
           currentPrompt={WRITING_PROMPTS[promptIndex % WRITING_PROMPTS.length]}
         />
-
         <ComposerTools
           spaceId={spaceId}
           files={files}
           onFilesChange={setFiles}
           tags={tags}
           onTagsChange={setTags}
-          location={location}
-          onLocationChange={setLocation}
-          recordedCount={recordedFiles.length}
-          onRecorded={(file) => setRecordedFiles((current) => [...current, file])}
           linkPickerOpen={linkPickerOpen}
           onOpenLinkPicker={openLinkPicker}
           disabled={createNote.isPending}
         />
-        <ComposerSubmit
-          autoProcessChecked={autoProcessEnabled}
-          onAutoProcessChange={setAutoProcess}
-          aiUnconfigured={aiUnconfigured}
-          disabled={createNote.isPending}
-          charCount={body.trim().length}
-          pending={createNote.isPending}
-          canPost={canPost}
-          onSubmit={submit}
-        />
+      </div>
+
+      <div className="mt-3 border-t border-quiet pt-3 sm:mt-4 sm:pt-4">
+        <div
+          className={cn(
+            "grid w-full items-center gap-x-3 gap-y-2",
+            recording
+              ? "grid-cols-1"
+              : "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
+          )}
+        >
+          <div
+            className={cn(
+              "min-w-0",
+              recording ? "col-start-1 row-start-1 w-full justify-self-stretch" : "justify-self-start",
+            )}
+          >
+            <AudioRecorder
+              onRecorded={(file) => setRecordedFiles((current) => [...current, file])}
+              disabled={createNote.isPending}
+              label={recordedFiles.length ? "Record another" : "Record voice"}
+              onRecordingChange={setRecording}
+              trailing={recording ? postButton : undefined}
+            />
+          </div>
+          {recording ? null : (
+            <>
+              <div className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
+                {postButton}
+              </div>
+              <div className="col-span-2 col-start-1 row-start-2 min-w-0 w-full justify-self-stretch sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-self-center">
+                <ComposerStatus
+                  autoProcessChecked={autoProcessEnabled}
+                  onAutoProcessChange={setAutoProcess}
+                  aiUnconfigured={aiUnconfigured}
+                  disabled={createNote.isPending}
+                  charCount={body.trim().length}
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {linkPickerOpen ? (

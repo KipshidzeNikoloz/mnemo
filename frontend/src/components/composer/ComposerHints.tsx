@@ -1,56 +1,56 @@
-import { useState } from "react";
-import { ChevronDown, Info } from "lucide-react";
-import { cn } from "../../lib/utils";
+import { useId, useState } from "react";
+import { Info } from "lucide-react";
 
 export function ComposerHints() {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
 
   return (
-    <>
-      <div className="mt-0.5 flex items-center sm:mt-1">
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          className="btn-ghost inline-flex min-h-11 items-center gap-1.5 px-0 text-xs sm:min-h-9"
-        >
-          <Info className="h-3.5 w-3.5 text-stone-400" />
-          Markdown &amp; hints
-          <ChevronDown
-            className={cn("h-3.5 w-3.5 text-stone-400 transition-transform", open && "rotate-180")}
-          />
-        </button>
-      </div>
+    <div className="relative flex shrink-0 justify-end">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-label="Markdown & hints"
+        title="Markdown & hints"
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-quiet transition hover:bg-white/[0.06] hover:text-stone-200 dark:hover:bg-white/[0.06] dark:hover:text-stone-100"
+      >
+        <Info className="h-4 w-4 opacity-80" aria-hidden="true" />
+      </button>
       {open ? (
-        <div className="mt-2 overflow-x-auto rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-500 dark:bg-stone-800/60 dark:text-stone-400">
+        <div
+          id={panelId}
+          className="absolute right-0 top-full z-30 mt-2 w-[min(28rem,calc(100vw-3.5rem))] rounded-xl border border-quiet bg-[var(--surface-card)] p-3 text-xs leading-relaxed text-quiet shadow-xl"
+        >
           <p>
-            Entries render as Markdown. Use the formatting toolbar above the editor, or type{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">**bold**</code>,{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">*italic*</code>,{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700"># heading</code> and{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">- list</code> directly.
+            Entries render as Markdown. Use the formatting toolbar below the editor, or type{" "}
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">**bold**</code>,{" "}
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">*italic*</code>,{" "}
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]"># heading</code> and{" "}
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">- list</code> directly.
           </p>
           <p className="mt-1">
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">/date 2025-01-01 09:30 label</code>{" "}
-            references another date inside your text; it does not change when this entry is filed.
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">/date 2025-01-01 09:30 label</code>{" "}
             Natural forms such as{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">/date next friday</code> work too.
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">/date next friday</code> work too.
           </p>
           <p className="mt-1">
-            The <span className="font-medium">entry date</span> chip at the bottom controls the day this
+            The <span className="font-medium">entry date</span> control at the top sets the day this
             note is filed under. It defaults to today (or the date chosen in the calendar); use its{" "}
             <span className="font-medium">×</span> to reset it to today.
           </p>
           <p className="mt-1">
-            Inline <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">#tags</code> are pulled into
+            Inline <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">#tags</code> are pulled into
             your tag list automatically.
           </p>
           <p className="mt-1">
             Link another entry with{" "}
-            <code className="whitespace-nowrap rounded bg-stone-200 px-1 dark:bg-stone-700">[[note:&lt;id&gt;|Label]]</code>{" "}
+            <code className="whitespace-nowrap rounded bg-white/[0.06] px-1 text-[11px]">[[note:&lt;id&gt;|Label]]</code>{" "}
             or use the <span className="font-medium">Link note</span> button.
           </p>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

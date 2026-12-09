@@ -5,9 +5,39 @@
 @layer base {
   :root {
     color-scheme: light;
+    --surface-card: #ffffff;
+    --surface-border: rgb(120 113 108 / 0.24);
+    --divider: rgb(120 113 108 / 0.18);
+    --text-quiet: #6b6b6b;
+    --card-shadow: 0 1px 2px rgb(28 25 23 / 0.05), 0 1px 3px rgb(28 25 23 / 0.04);
+    --accent-mint: #24a87c;
+    --accent-mint-hover: #1c8d68;
+    --accent-mint-ink: #05281d;
+    --accent-mint-soft: rgb(36 168 124 / 0.12);
+    --accent-mint-text: #0b7758;
+    --accent-coral: #ee6a4c;
+    --accent-coral-hover: #d75b3f;
+    --accent-coral-ink: #2b0b04;
+    --accent-coral-soft: rgb(238 106 76 / 0.12);
+    --accent-coral-text: #b14127;
   }
   .dark {
     color-scheme: dark;
+    --surface-card: #17191c;
+    --surface-border: #2b2f35;
+    --divider: #2b2f35;
+    --text-quiet: #9aa1ac;
+    --card-shadow: none;
+    --accent-mint: #5ee3b4;
+    --accent-mint-hover: #7ceec5;
+    --accent-mint-ink: #062419;
+    --accent-mint-soft: rgb(94 227 180 / 0.14);
+    --accent-mint-text: #7ceec5;
+    --accent-coral: #ff7a59;
+    --accent-coral-hover: #ff9276;
+    --accent-coral-ink: #2b0b04;
+    --accent-coral-soft: rgb(255 122 89 / 0.14);
+    --accent-coral-text: #ff9276;
   }
   html,
   body,
@@ -48,7 +78,10 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-stone-200/80 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900/70;
+    @apply rounded-2xl border;
+    background-color: var(--surface-card);
+    border-color: var(--surface-border);
+    box-shadow: var(--card-shadow);
   }
   .input {
     @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:placeholder-stone-400;
@@ -61,6 +94,28 @@
   }
   .btn-primary {
     @apply btn min-h-11 bg-teal-700 text-white sm:min-h-10 hover:bg-teal-800 active:bg-teal-900 disabled:bg-stone-200 disabled:text-stone-600 disabled:opacity-100 disabled:hover:bg-stone-200 disabled:active:bg-stone-200 dark:bg-teal-700 dark:disabled:bg-stone-700 dark:disabled:text-stone-300 dark:disabled:hover:bg-stone-700 dark:disabled:active:bg-stone-700;
+  }
+  .btn-mint {
+    @apply btn min-h-11 sm:min-h-10;
+    background-color: var(--accent-mint);
+    color: var(--accent-mint-ink);
+  }
+  .btn-mint:hover {
+    background-color: var(--accent-mint-hover);
+  }
+  .btn-mint:active {
+    background-color: var(--accent-mint-text);
+  }
+  .btn-coral {
+    @apply btn min-h-11 sm:min-h-10;
+    background-color: var(--accent-coral);
+    color: var(--accent-coral-ink);
+  }
+  .btn-coral:hover {
+    background-color: var(--accent-coral-hover);
+  }
+  .btn-coral:active {
+    background-color: var(--accent-coral-text);
   }
   .btn-secondary {
     @apply btn border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800;
@@ -90,7 +145,7 @@
     @apply max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-stone-900 sm:max-w-2xl sm:rounded-2xl;
   }
   .prose-journal {
-    @apply max-w-none text-[15px] leading-relaxed;
+    @apply max-w-none font-serif text-[15px] leading-[1.7];
   }
 }
 
@@ -107,6 +162,31 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+  .reading-serif {
+    @apply font-serif leading-[1.7];
+  }
+  .meta-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em];
+    color: var(--text-quiet);
+  }
+  .text-quiet {
+    color: var(--text-quiet);
+  }
+  .border-quiet {
+    border-color: var(--divider);
+  }
+  .bg-mint {
+    background-color: var(--accent-mint);
+  }
+  .text-mint {
+    color: var(--accent-mint-text);
+  }
+  .bg-coral {
+    background-color: var(--accent-coral);
+  }
+  .text-coral {
+    color: var(--accent-coral-text);
   }
 
   .no-theme-transition,

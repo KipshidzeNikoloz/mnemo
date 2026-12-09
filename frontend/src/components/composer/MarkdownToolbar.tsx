@@ -1,18 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  Bold,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  Quote,
-  SquareCode,
-  Strikethrough,
-} from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Bold, Italic, Link as LinkIcon, Strikethrough, type LucideIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 export type MarkdownAction =
@@ -145,7 +132,9 @@ export function applyMarkdownFormat(
 interface ToolbarItem {
   action: MarkdownAction;
   label: string;
-  icon: LucideIcon;
+  glyph?: string;
+  glyphClass?: string;
+  icon?: LucideIcon;
   shortcut?: string;
 }
 
@@ -156,70 +145,104 @@ const GROUPS: ToolbarItem[][] = [
     { action: "strikethrough", label: "Strikethrough", icon: Strikethrough },
   ],
   [
-    { action: "h1", label: "Heading 1", icon: Heading1 },
-    { action: "h2", label: "Heading 2", icon: Heading2 },
-    { action: "h3", label: "Heading 3", icon: Heading3 },
+    { action: "h1", label: "Heading 1", glyph: "H1", glyphClass: "text-[10px] font-bold tracking-tight" },
+    { action: "h2", label: "Heading 2", glyph: "H2", glyphClass: "text-[10px] font-bold tracking-tight" },
+    { action: "h3", label: "Heading 3", glyph: "H3", glyphClass: "text-[10px] font-bold tracking-tight" },
   ],
   [
-    { action: "quote", label: "Blockquote", icon: Quote },
-    { action: "bullet", label: "Bulleted list", icon: List },
-    { action: "ordered", label: "Numbered list", icon: ListOrdered },
+    { action: "quote", label: "Blockquote", glyph: "“", glyphClass: "text-[18px] leading-none" },
+    { action: "bullet", label: "Bulleted list", glyph: "•", glyphClass: "text-[17px] leading-none" },
+    { action: "ordered", label: "Numbered list", glyph: "1.", glyphClass: "text-[11px] font-semibold" },
   ],
   [
-    { action: "inlineCode", label: "Inline code", icon: Code },
-    { action: "codeBlock", label: "Code block", icon: SquareCode },
-    { action: "link", label: "Link", icon: Link, shortcut: "Ctrl+K" },
+    { action: "inlineCode", label: "Inline code", glyph: "</>", glyphClass: "text-[10px] font-semibold" },
+    { action: "codeBlock", label: "Code block", glyph: "{}", glyphClass: "text-[13px] font-semibold" },
+    { action: "link", label: "Link", glyph: "", icon: LinkIcon, shortcut: "Ctrl+K" },
   ],
 ];
+
+const ITEMS = GROUPS.flat();
 
 interface MarkdownToolbarProps {
   onAction: (action: MarkdownAction) => void;
   disabled?: boolean;
+  trailing?: ReactNode;
 }
 
-export function MarkdownToolbar({ onAction, disabled }: MarkdownToolbarProps) {
+export function MarkdownToolbar({ onAction, disabled, trailing }: MarkdownToolbarProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || !ITEMS.length) return;
+    const focused = ITEMS.findIndex((_, index) => buttonsRef.current[index] === document.activeElement);
+    const from = focused >= 0 ? focused : activeIndex;
+    let next: number;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (from + 1) % ITEMS.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (from - 1 + ITEMS.length) % ITEMS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = ITEMS.length - 1;
+    else return;
+    event.preventDefault();
+    setActiveIndex(next);
+    buttonsRef.current[next]?.focus();
+  };
+
   return (
-    <div className="mb-1 border-b border-stone-100 pb-1.5 dark:border-stone-800">
-      <div className="px-1.5 py-1">
-        <div
-          role="toolbar"
-          aria-label="Markdown formatting"
-          className="flex flex-wrap items-center gap-1"
-        >
-          {GROUPS.map((group, groupIndex) => (
-            <div key={groupIndex} className="flex items-center gap-0.5 sm:gap-1">
-              {groupIndex > 0 ? (
-                <span
-                  role="separator"
-                  aria-orientation="vertical"
-                  className="mx-0.5 hidden h-4 w-px shrink-0 bg-stone-200 dark:bg-stone-700 sm:mx-1 sm:inline"
-                />
-              ) : null}
-              {group.map((item) => {
-                const Icon = item.icon;
-                const label = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
-                return (
-                  <button
-                    key={item.action}
-                    type="button"
-                    title={label}
-                    aria-label={label}
-                    disabled={disabled}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onAction(item.action)}
-                    className={cn(
-                      "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-stone-600 transition hover:bg-stone-100 hover:text-stone-800 sm:h-auto sm:w-auto sm:p-1.5",
-                      "disabled:opacity-40 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-50",
-                    )}
-                  >
+    <div className="flex items-start gap-x-3 border-t border-quiet pt-3">
+      <div
+        role="toolbar"
+        aria-label="Markdown formatting"
+        aria-orientation="horizontal"
+        onKeyDown={handleKeyDown}
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
+      >
+        {GROUPS.map((group, groupIndex) => (
+          <div key={groupIndex} className="flex items-center gap-0.5">
+            {groupIndex > 0 ? (
+              <span
+                role="separator"
+                aria-orientation="vertical"
+                className="mx-1 h-4 w-px shrink-0 bg-[var(--divider)]"
+              />
+            ) : null}
+            {group.map((item) => {
+              const index = ITEMS.findIndex((candidate) => candidate.action === item.action);
+              const Icon = item.icon;
+              const label = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+              return (
+                <button
+                  key={item.action}
+                  ref={(node) => {
+                    buttonsRef.current[index] = node;
+                  }}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  tabIndex={!disabled && index === activeIndex ? 0 : -1}
+                  disabled={disabled}
+                  onFocus={() => setActiveIndex(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setActiveIndex(index);
+                    onAction(item.action);
+                  }}
+                  className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-1.5 text-xs text-quiet transition hover:bg-white/[0.06] hover:text-stone-200 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/[0.06] dark:hover:text-stone-100"
+                >
+                  {Icon ? (
                     <Icon className="h-4 w-4" />
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+                  ) : (
+                    <span className={cn("leading-none", item.glyphClass)} aria-hidden="true">
+                      {item.glyph}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
+      {trailing ? <div className="ml-auto shrink-0">{trailing}</div> : null}
     </div>
   );
 }

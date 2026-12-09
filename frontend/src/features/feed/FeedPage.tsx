@@ -425,11 +425,19 @@ export function FeedPage() {
       ) : null}
 
       {!dateRangeInvalid && pinned.length ? (
-        <section className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-            <Pin className="h-3.5 w-3.5" /> Pinned
+        <section className="mb-8 space-y-3 border-l-2 border-l-emerald-300/70 pl-3 sm:pl-4">
+          <div className="border-quiet flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b pb-2">
+            <div className="meta-label flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
+              <Pin className="h-3.5 w-3.5" /> Pinned
+              <span aria-hidden="true" className="text-stone-300 dark:text-stone-700">
+                ·
+              </span>
+              <span className="font-normal lowercase tracking-normal text-stone-400 dark:text-stone-500">
+                {pinned.length} {pinned.length === 1 ? "note" : "notes"} kept close
+              </span>
+            </div>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-4">
             {pinned.map((note) => (
               <NoteCard
                 key={note.id}

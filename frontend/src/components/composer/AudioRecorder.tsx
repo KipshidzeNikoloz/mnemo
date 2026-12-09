@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Mic, Square, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Mic, Square, Trash2 } from "lucide-react";
+import { cn } from "../../lib/utils";
 
 const CANDIDATE_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+const BAR_COUNT = 28;
+const IDLE_LEVELS = Array.from({ length: BAR_COUNT }, (_, index) =>
+  0.16 + ((index * 7) % 5) * 0.05,
+);
 
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
@@ -17,18 +22,46 @@ interface AudioRecorderProps {
   onRecorded: (file: File) => void;
   disabled?: boolean;
   label?: string;
+  onRecordingChange?: (recording: boolean) => void;
+  trailing?: ReactNode;
 }
 
-export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: AudioRecorderProps) {
+export function AudioRecorder({
+  onRecorded,
+  disabled,
+  label = "Record voice",
+  onRecordingChange,
+  trailing,
+}: AudioRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [levels, setLevels] = useState<number[]>(IDLE_LEVELS);
+  const [announcement, setAnnouncement] = useState("");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const clipCountRef = useRef(0);
   const discardRef = useRef(false);
   const mountedRef = useRef(true);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const frameRef = useRef<number | null>(null);
+
+  const stopVisualizer = () => {
+    if (frameRef.current !== null) {
+      window.cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    analyserRef.current = null;
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {
+        /* context already closed */
+      });
+      audioContextRef.current = null;
+    }
+    if (mountedRef.current) setLevels(IDLE_LEVELS);
+  };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -38,6 +71,7 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
         window.clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      stopVisualizer();
       const recorder = recorderRef.current;
       recorderRef.current = null;
       discardRef.current = true;
@@ -56,10 +90,53 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    stopVisualizer();
+  };
+
+  const startVisualizer = (stream: MediaStream) => {
+    const AudioContextClass =
+      window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    try {
+      const context = new AudioContextClass();
+      audioContextRef.current = context;
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.6;
+      source.connect(analyser);
+      analyserRef.current = analyser;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const binSpan = Math.max(1, Math.floor(data.length / BAR_COUNT));
+      let lastUpdate = 0;
+      const tick = (time: number) => {
+        if (!mountedRef.current || !analyserRef.current) return;
+        if (time - lastUpdate >= 70) {
+          analyserRef.current.getByteFrequencyData(data);
+          const next: number[] = [];
+          for (let index = 0; index < BAR_COUNT; index += 1) {
+            let sum = 0;
+            const from = index * binSpan;
+            const to = Math.min(data.length, from + binSpan);
+            for (let bin = from; bin < to; bin += 1) sum += data[bin];
+            const average = sum / Math.max(1, to - from);
+            next.push(Math.max(0.08, Math.min(1, average / 190)));
+          }
+          setLevels(next);
+          lastUpdate = time;
+        }
+        frameRef.current = window.requestAnimationFrame(tick);
+      };
+      frameRef.current = window.requestAnimationFrame(tick);
+    } catch {
+      stopVisualizer();
+    }
   };
 
   const start = async () => {
     setError(null);
+    setAnnouncement("");
     discardRef.current = false;
     if (typeof MediaRecorder === "undefined") {
       setError("Recording is not supported in this browser.");
@@ -87,6 +164,7 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
           streamRef.current = null;
           if (mountedRef.current) setSeconds(0);
         }
+        stopVisualizer();
         stream.getTracks().forEach((track) => track.stop());
         if (!isCurrent || discarded || !mountedRef.current) return;
         const type = recorder.mimeType || mimeType || "audio/webm";
@@ -121,17 +199,24 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
             setError("Recording failed. Please try again.");
             setRecording(false);
             setSeconds(0);
+            setAnnouncement("Recording failed. Please try again.");
+            onRecordingChange?.(false);
           }
         }
+        stopVisualizer();
       };
       recorderRef.current = recorder;
       recorder.start();
+      startVisualizer(stream);
       setRecording(true);
       setSeconds(0);
+      setAnnouncement("Recording started.");
+      onRecordingChange?.(true);
       timerRef.current = window.setInterval(() => setSeconds((value) => value + 1), 1000);
     } catch {
       recorderRef.current = null;
       setError("Microphone access was denied.");
+      setAnnouncement("Microphone access was denied.");
       stopTracks();
     }
   };
@@ -147,7 +232,10 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
       recorderRef.current = null;
       stopTracks();
     }
+    stopVisualizer();
     setRecording(false);
+    setAnnouncement("Recording stopped. Clip saved.");
+    onRecordingChange?.(false);
   };
 
   const cancel = () => {
@@ -164,56 +252,97 @@ export function AudioRecorder({ onRecorded, disabled, label = "Record voice" }: 
       recorderRef.current = null;
       stopTracks();
     }
+    stopVisualizer();
     setRecording(false);
     setSeconds(0);
     setError(null);
+    setAnnouncement("Recording discarded.");
+    onRecordingChange?.(false);
   };
 
   if (recording) {
     return (
-      <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-full border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300">
-        <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+      <div className="w-full min-w-0">
+        <span className="sr-only" role="status" aria-live="polite">
+          {announcement}
         </span>
-        <span className="tabular-nums" role="timer" aria-label="Recording time">{formatClock(seconds)}</span>
-        <button
-          type="button"
-          onClick={stop}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full transition hover:bg-red-100 sm:min-h-8 sm:min-w-8 dark:hover:bg-red-900/40"
-          aria-label="Stop recording"
-          title="Stop and keep this clip"
-        >
-          <Square className="h-4 w-4 fill-current" />
-        </button>
-        <button
-          type="button"
-          onClick={cancel}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold transition hover:bg-red-100 sm:min-h-8 dark:hover:bg-red-900/40"
-          aria-label="Discard recording"
-          title="Discard this recording"
-        >
-          <X className="h-3.5 w-3.5" />
-          <span>Discard</span>
-        </button>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 rounded-full border border-quiet bg-[var(--accent-coral-soft)] px-2 py-2 sm:gap-x-4 sm:px-3">
+          <button
+            type="button"
+            onClick={stop}
+            className="btn-coral inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold sm:px-5"
+            title="Stop and keep this clip"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+            Stop
+          </button>
+          <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-quiet">
+            <span
+              className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--accent-coral)]"
+              aria-hidden="true"
+            />
+            <span role="timer" aria-label="Recording time">
+              {formatClock(seconds)}
+            </span>
+          </span>
+          <div
+            className="order-last flex h-7 min-w-0 basis-full flex-1 items-center justify-center gap-[3px] overflow-hidden sm:order-none sm:basis-auto"
+            aria-hidden="true"
+          >
+            {levels.map((level, index) => (
+              <span
+                key={index}
+                className="w-[2px] shrink-0 animate-pulse rounded-full bg-[var(--accent-mint)] transition-[height] duration-75"
+                style={{ height: `${Math.max(4, Math.round(level * 28))}px`, animationDelay: `${index * 40}ms` }}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={cancel}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-quiet transition hover:bg-white/[0.06] hover:text-[var(--accent-coral-text)]"
+            aria-label="Discard recording"
+            title="Discard this recording"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+          {trailing ? <div className="shrink-0">{trailing}</div> : null}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => void start()}
         disabled={disabled}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition hover:border-teal-300 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+        className={cn(
+          "btn-mint inline-flex min-h-[60px] w-full max-w-[19rem] items-center gap-2.5 rounded-full px-2.5 py-2 text-left shadow-none transition sm:min-h-[64px] sm:w-auto",
+        )}
         title={error ?? `${label} — record a voice note`}
         aria-label={label}
       >
-        <Mic className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
-        <span>{label}</span>
+        <span
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-mint-ink)] text-[var(--accent-mint)]"
+          aria-hidden="true"
+        >
+          <Mic className="h-5 w-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{label}</span>
+          <span className="block text-[11px] leading-tight opacity-80">Speak it, we write it down</span>
+        </span>
       </button>
-      {error ? <span className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
+      {error ? (
+        <span className="w-full text-xs text-[var(--accent-coral-text)]" role="alert">
+          {error}
+        </span>
+      ) : null}
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </span>
     </div>
   );
 }

@@ -16,17 +16,19 @@ interface TagChipProps {
 
 export function TagChip({ tag, active, onClick, onRemove, to, size = "md", className }: TagChipProps) {
   const hasCustomColor = hasCustomTagColor(tag.color);
+  const interactive = Boolean(to || onClick);
   const label = <span className="truncate">#{tag.name}</span>;
   const labelClasses = cn(
-    "inline-flex min-w-0 items-center text-xs focus-visible:ring-2 focus-visible:ring-teal-400/80 focus-visible:ring-offset-2",
+    "inline-flex min-w-0 items-center rounded-full text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/80 focus-visible:ring-offset-2",
     size === "sm" ? "px-2 py-0.5" : "px-2.5 py-1",
+    interactive && "hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/10 dark:active:bg-white/15",
   );
 
   const wrapperClasses = cn(
     "inline-flex max-w-[12rem] items-center rounded-full border font-medium transition",
     hasCustomColor ? CUSTOM_TAG_DARK_TEXT_CLASS : DEFAULT_TAG_TONE_CLASSES,
     active ? "ring-2 ring-teal-500/40" : "",
-    onClick || to ? "hover:brightness-95" : "",
+    interactive ? "hover:brightness-95 active:brightness-90" : "",
     className,
   );
 
@@ -47,13 +49,17 @@ export function TagChip({ tag, active, onClick, onRemove, to, size = "md", class
         <button
           type="button"
           aria-label={`Remove #${tag.name}`}
-          className="ml-0.5 mr-1 inline-flex shrink-0 rounded-full p-0.5 hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-teal-400/80 focus-visible:ring-offset-2 dark:hover:bg-white/10"
+          className={cn(
+            "relative ml-0.5 mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-current transition-colors",
+            "hover:bg-black/10 active:bg-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/80 focus-visible:ring-offset-2 dark:hover:bg-white/10 dark:active:bg-white/20",
+            "before:absolute before:-inset-2 before:content-[''] sm:before:inset-0",
+          )}
           onClick={(event) => {
             event.stopPropagation();
             onRemove();
           }}
         >
-          <X className="h-3 w-3" />
+          <X className="h-3 w-3" aria-hidden="true" />
         </button>
       ) : null}
     </span>
