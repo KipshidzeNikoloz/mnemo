@@ -7,7 +7,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM mwader/static-ffmpeg:7.1 AS ffmpeg
+FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 
 FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
