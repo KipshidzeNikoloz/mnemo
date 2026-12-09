@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting and runbook
+    url: https://github.com/KipshidzeNikoloz/mnemo/blob/main/docs/runbook.md
+    about: Symptom-first fixes for deployment problems before you file anything.
+  - name: Configuration reference
+    url: https://github.com/KipshidzeNikoloz/mnemo/blob/main/docs/configuration.md
+    about: Every environment variable, its default and what it does.

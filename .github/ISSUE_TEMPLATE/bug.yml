@@ -1,0 +1,81 @@
+name: Bug report
+description: Something in a released image or on main behaves incorrectly.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [runbook](https://github.com/KipshidzeNikoloz/mnemo/blob/main/docs/runbook.md)
+        first — most deployment problems have a known cause and fix — and search the existing
+        issues. Please do not paste secrets, tokens or note content.
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: Observed behaviour, with the exact error text and where it came from (UI, app logs, browser console).
+      placeholder: |
+        WARNING [app] Health check: media directory not writable: [Errno 13] Permission denied: '/data/media/.health-ab12cd34'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Assume a clean `docker compose up -d` and list what you changed.
+      placeholder: |
+        1. compose.yml with `- ${MNEMO_DATA}:/data/media`
+        2. docker compose up -d
+        3. wait 30s, docker compose logs app
+    validations:
+      required: true
+  - type: input
+    id: image
+    attributes:
+      label: Image tag or digest
+      description: The `MNEMO_IMAGE` value, or `docker inspect --format '{{index .RepoDigests 0}}' $(docker compose ps -q app)`.
+      placeholder: ghcr.io/kipshidzenikoloz/mnemo:latest
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is it deployed?
+      options:
+        - docker compose, unmodified docker-compose.yml
+        - docker compose, modified compose file
+        - Built from source with compose.dev.yml
+        - API/SPA run directly, without Docker
+    validations:
+      required: true
+  - type: checkboxes
+    id: environment
+    attributes:
+      label: Environment details that apply
+      options:
+        - label: "`ENVIRONMENT=production`"
+        - label: Reverse proxy terminating TLS in front of the app
+        - label: Custom `PUID`/`PGID`
+        - label: Media on a host bind mount instead of the `media_data` volume
+        - label: Local or self-hosted AI provider (Ollama, whisper.cpp, LM Studio, ...)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and health output
+      description: "Output of `docker compose logs --tail=100 app postgres` and `curl -s localhost:8080/api/v1/health`. Redact secrets."
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, related issues, when it last worked.
+    validations:
+      required: false

@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose a capability, or a change to existing behaviour.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mnemo is a self-hosted journal: single container, Postgres, no external services
+        required. Proposals that keep deployment simple fit best.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and where does the app get in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should happen instead? UI location, API shape or config variable if you have one in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing workarounds, exports, scripts, or other tools that solve it.
+    validations:
+      required: false
+  - type: textarea
+    id: impact
+    attributes:
+      label: Operational impact
+      description: New environment variables, migrations, extra containers or privileges this would need.
+    validations:
+      required: false
