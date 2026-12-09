@@ -2,6 +2,9 @@ services:
   app:
     image: ${MNEMO_IMAGE:-ghcr.io/kipshidzenikoloz/mnemo:latest}
     restart: unless-stopped
+    # Run as the uid/gid that owns the mounted media directory, so a host bind mount
+    # needs nothing more than an ordinary `chown`. Defaults to the image's 10001:10001.
+    user: "${PUID:-10001}:${PGID:-10001}"
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     env_file:

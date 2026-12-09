@@ -31,6 +31,7 @@ For TLS setup, see [Reverse proxy](reverse-proxy.md); for AI providers and local
 | :--- | :--- |
 | `APP_BIND` | Host interface for the published port (default `127.0.0.1`). |
 | `APP_PORT` | Host port mapped to the app (default `8080`). |
+| `PUID` / `PGID` | uid/gid the app container runs as (default `10001:10001`). See [container user](#container-user-and-file-ownership). |
 | `POSTGRES_USER` / `POSTGRES_DB` | Database user/name (default `journal`). |
 | `MAX_UPLOAD_MB` | Per-file upload limit (default `25`). |
 | `MAX_FILES_PER_NOTE` | Attachments allowed on one note (default `12`). |
@@ -53,6 +54,35 @@ override the environment fallbacks. Users configure only automation, review mode
 instructions in **Settings → AI**. `MNEMO_IMAGE` in
 `.env` selects the prebuilt application image (default `:latest`); pin a tag or a
 `:sha-<commit>` value for reproducible upgrades.
+
+## Container user and file ownership
+
+The image runs as a non-root user, `10001:10001`, and Compose passes `PUID`/`PGID` through as
+that user. Two consequences matter:
+
+- A host **bind mount** keeps the host's ownership — Docker does not inherit the image's
+  `chown`, and it creates a missing bind source as `root:root`.
+- The named volume `media_data` *is* created from the image directory, so it starts out owned by
+  `10001:10001` and only needs attention if you change `PUID`/`PGID`.
+
+Match the directory to the container user, either way round:
+
+```bash
+# keep the default container user
+sudo chown -R 10001:10001 /srv/mnemo/media
+
+# or run as your own user (simplest on a small VM: one blanket chown)
+sudo chown -R 1000:1000 /srv/mnemo/media
+printf 'PUID=1000\nPGID=1000\n' >> .env
+
+# re-own the named volume in place instead
+docker compose run --rm --user 0 --entrypoint chown app -R 1000:1000 /data/media
+```
+
+Leaving `PUID`/`PGID` unset changes nothing: the container stays on `10001:10001`. If the
+directory is not writable, the entrypoint prints the exact `chown` to run at startup,
+`/api/v1/health` reports `media: error` with HTTP 503, and the container is marked unhealthy.
+See the [runbook](runbook.md#health-check-media-directory-not-writable-errno-13-permission-denied).
 
 ## Accounts and registration
 
