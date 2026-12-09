@@ -11,7 +11,7 @@ FROM mwader/static-ffmpeg:7.1 AS ffmpeg
 
 FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
-FROM python:3.12.8-slim-bookworm AS runtime
+FROM python:3.15.0-slim-bookworm AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     MEDIA_DIR=/data/media \
