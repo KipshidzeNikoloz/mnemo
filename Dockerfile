@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM mwader/static-ffmpeg:7.1 AS ffmpeg
 
-FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 FROM python:3.12.8-slim-bookworm AS runtime
 ENV PYTHONUNBUFFERED=1 \
